@@ -405,6 +405,54 @@ function trySave() {
   } else { storageOK = false; toast('NOT KEPT: BROWSER BLOCKS STORAGE'); sfx.move(); }
 }
 
+// ----- Backup and restore -----
+// Browsers can clear a game's saved data, so avatars can also be saved to a file and loaded back from it.
+function backupAvatars() {
+  if (!customs.length) { toast('NO AVATARS TO BACK UP YET'); sfx.move(); return; }
+  try {
+    const data = JSON.stringify({ game: 'retro-dodge', version: 1, avatars: customs }, null, 1);
+    const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = 'retro-dodge-avatars.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast('BACKUP SAVED TO YOUR DOWNLOADS'); sfx.star();
+  } catch (e) { toast('BACKUP FAILED'); sfx.move(); }
+}
+// Adds avatars from backup text (skipping duplicates and anything invalid, up to the 4-avatar limit).
+// Returns a short message to show the player.
+function importAvatars(text) {
+  let data;
+  try { data = JSON.parse(text); } catch (e) { return 'NOT A BACKUP FILE'; }
+  const list = Array.isArray(data) ? data : data && data.avatars;
+  if (!Array.isArray(list)) return 'NOT A BACKUP FILE';
+  let added = 0, skipped = 0;
+  for (const a of list) {
+    if (!validAvatar(a) || customs.length >= MAX_AVATARS || customs.some(c => c.name === a.name && c.rows.join() === a.rows.join())) { skipped++; continue; }
+    customs.push({ name: a.name, rows: a.rows.slice(), body: a.body });   // copy only the fields we know
+    added++;
+  }
+  if (!added) return skipped ? 'NOTHING NEW TO RESTORE' : 'NO AVATARS IN FILE';
+  const kept = saveAvatars();
+  rebuildRoster();
+  if (!kept) storageOK = false;
+  return (kept ? 'RESTORED ' : 'LOADED (NOT KEPT) ') + added + (added === 1 ? ' AVATAR' : ' AVATARS') + (skipped ? ' (' + skipped + ' SKIPPED)' : '');
+}
+function restoreAvatars() {
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.accept = 'application/json,.json';
+  inp.onchange = () => {
+    const f = inp.files && inp.files[0];
+    if (!f) return;
+    if (f.size > 200000) { toast('FILE TOO BIG'); return; }
+    const r = new FileReader();
+    r.onload = () => { toast(importAvatars(String(r.result))); sfx.pick(); };
+    r.onerror = () => toast('COULD NOT READ FILE');
+    r.readAsText(f);
+  };
+  inp.click();
+}
+
 // ----- Editor layout (shared by drawing and hit-testing) -----
 const GX = 10, GY = 24, CELL = 16;
 const swatchRect = i => ({ x: 150 + (i % 8) * 18, y: 24 + Math.floor(i / 8) * 18, w: 16, h: 16 });
@@ -416,6 +464,7 @@ const slotRect = i => ({ x: 164 + i * 38, y: 2, w: 34, h: 18 });
 const nameRect = { x: 52, y: 167, w: 86, h: 14 };
 const saveRect = { x: 150, y: 216, w: 58, h: 18 }, delRect = { x: 212, y: 216, w: 46, h: 18 }, backRect = { x: 262, y: 216, w: 52, h: 18 };
 const AV_BTN = { x: 100, y: 203, w: 120, h: 16 };
+const BK_BTN = { x: 10, y: 203, w: 84, h: 16 }, RS_BTN = { x: 226, y: 203, w: 84, h: 16 };   // backup / restore, either side of the Avatar Maker button
 const OVER_HOME = { x: 110, y: 216, w: 100, h: 18 };   // grey "HOME" button on the game-over screen
 const inRect = (p, r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
 
@@ -482,6 +531,8 @@ addEventListener('keydown', e => {
     else if (k === 'arrowup' || k === 'w') { if (homeSel === 2) { homeSel = MODES.indexOf(mode); sfx.move(); } }
     else if (['arrowleft','arrowright','a','d'].includes(k)) { if (homeSel < 2) { homeSel = 1 - homeSel; mode = MODES[homeSel]; sfx.move(); } }
     else if (k === 'enter' || k === ' ') { if (homeSel === 2) goCreate(); else goSelect(); }
+    else if (k === 'b') backupAvatars();
+    else if (k === 'r') restoreAvatars();
   } else if (state === 'select') {
     if (k === 'arrowleft' || k === 'a') { sel = (sel + roster.length - 1) % roster.length; sfx.move(); }
     else if (k === 'arrowright' || k === 'd') { sel = (sel + 1) % roster.length; sfx.move(); }
@@ -551,6 +602,11 @@ cv.addEventListener('pointerdown', e => {
 cv.addEventListener('pointermove', e => {
   if (state === 'play' && e.buttons && !(mode === 'dodge' && toCanvas(e).y < H * 0.4)) touchDir = toCanvas(e).x < W/2 ? -1 : 1;
   if (state === 'create' && e.buttons) createPointer(toCanvas(e), e, false);
+});
+cv.addEventListener('click', e => {   // file pickers and downloads need a click, which counts as a user gesture on every device
+  if (state !== 'home') return;
+  const p = toCanvas(e);
+  if (inRect(p, BK_BTN)) backupAvatars(); else if (inRect(p, RS_BTN)) restoreAvatars();
 });
 const endTouch = () => { touchDir = 0; touchHeld = false; painting = false; };
 cv.addEventListener('pointerup', endTouch);
@@ -912,11 +968,36 @@ function update(dt) {
 }
 
 // ---------- Draw ----------
+// Text outside the Avatar Maker is drawn on a small layer at the game's base 320x240 resolution and then enlarged
+// with hard edges, so it looks chunkier than the rest of the picture. The Avatar Maker draws text directly at
+// its high resolution so its tiny labels stay smooth. flushText() copies the layer onto the screen; it runs
+// before any overlay that should cover the text (dissolves, the game-over dimming) and at the end of every frame.
+const tcv = document.createElement('canvas');
+tcv.width = W; tcv.height = H;
+const tctx = tcv.getContext('2d');
+let textDirty = false;
+function flushText() {
+  if (!textDirty) return;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(tcv, 0, 0, cv.width, cv.height);
+  ctx.restore();
+  tctx.setTransform(1, 0, 0, 1, 0, 0); tctx.clearRect(0, 0, W, H);
+  textDirty = false;
+}
 function text(str, x, y, size=8, color='#fff', align='left', shadow=true) {
-  ctx.font = `bold ${size}px Menlo, Consolas, "DejaVu Sans Mono", "Courier New", monospace`;
-  ctx.textAlign = align; ctx.textBaseline = 'top';
-  if (shadow) { ctx.fillStyle = '#000'; ctx.fillText(str, Math.round(x)+1, Math.round(y)+1); }
-  ctx.fillStyle = color;  ctx.fillText(str, Math.round(x), Math.round(y));
+  let g = ctx;
+  if (state !== 'create') {
+    g = tctx; textDirty = true;
+    const m = ctx.getTransform(), k = 1 / resMult;   // follow the main canvas's current slide / shake offsets
+    tctx.setTransform(m.a * k, m.b * k, m.c * k, m.d * k, m.e * k, m.f * k);
+    tctx.globalAlpha = ctx.globalAlpha;
+  }
+  g.font = `bold ${size}px Menlo, Consolas, "DejaVu Sans Mono", "Courier New", monospace`;
+  g.textAlign = align; g.textBaseline = 'top';
+  if (shadow) { g.fillStyle = '#000'; g.fillText(str, Math.round(x)+1, Math.round(y)+1); }
+  g.fillStyle = color;  g.fillText(str, Math.round(x), Math.round(y));
 }
 function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); }
 
@@ -1225,6 +1306,7 @@ function pixelText(str, cx, y, px, color) {
 // A black mosaic that dissolves away in blocks, sweeping from the top-left. p: 0 = all black, 1 = gone.
 function drawDissolve(p) {
   if (p >= 1) return;
+  flushText();   // so the black blocks cover the text beneath them
   const S = 16;
   for (let cy = 0; cy < H / S; cy++) for (let cx = 0; cx < W / S; cx++) {
     const noise = (((cx * 73856093) ^ (cy * 19349663)) >>> 0) % 1000 / 1000;
@@ -1251,6 +1333,7 @@ function drawIntro() {
 }
 
 function drawOver() {
+  flushText();   // dim the HUD and hints under the game-over screen
   ctx.globalAlpha = .65; rect(0, 0, W, H, '#000'); ctx.globalAlpha = 1;
   text('GAME OVER', W/2, 60, 24, '#ff5252', 'center');
   text('SCORE ' + Math.floor(score), W/2, 108, 12, '#fff', 'center');
@@ -1324,6 +1407,9 @@ function drawHome() {
   rect(av.x, av.y, av.w, 2, avBorder); rect(av.x, av.y + av.h - 2, av.w, 2, avBorder);
   rect(av.x, av.y, 2, av.h, avBorder); rect(av.x + av.w - 2, av.y, 2, av.h, avBorder);
   text('AVATAR MAKER', av.x + av.w / 2, av.y + 4, 8, avOn ? '#ffd54f' : '#fff', 'center');
+  uiButton(BK_BTN, 'BACKUP (B)', false, '#ffd54f', 7);
+  uiButton(RS_BTN, 'RESTORE (R)', false, '#ffd54f', 7);
+  if (t < toastUntil) text(toastStr, W / 2, 3, 7, '#ffd54f', 'center');
   text('← → ↓ CHOOSE   ENTER PLAY   M MUTE', W/2, 227, 7, '#9a9ac0', 'center');
   ctx.globalAlpha = 1;
   drawDissolve(clamp01(homeT / 0.6));   // the screen dissolves open in blocks as it appears
@@ -1414,6 +1500,7 @@ function draw() {
     drawPlay();
     if (state === 'over') drawOver();
   }
+  flushText();
 }
 
 // ---------- Loop ----------
