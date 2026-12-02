@@ -231,6 +231,12 @@ const THEMES = [
     arp:   [86,0,0,89,0,93,0,0, 91,0,0,88,0,86,0,89],
     bass:  [38,0,0,0,45,0,0,0, 36,0,0,0,43,0,0,0],
     drums: 'k...h...k..sh...' },
+  // Theme 14: Cloud Kingdom, the twelfth stage. Light and soaring: a bright major lead, a high shimmering arpeggio, a rolling bass. 16 steps.
+  { name: 'Cloud Kingdom', bpm: 126, wave: 'triangle', leadVol: 1.2, vol: 0.95,
+    lead:  [77,0,81,0,84,0,81,0, 79,0,77,0,74,0,77,0],
+    arp:   [89,0,93,0,96,0,93,0, 91,0,89,0,86,0,89,0],
+    bass:  [41,0,41,48,0,41,0,48, 43,0,43,50,0,43,0,50],
+    drums: 'k..hk..hk..hk.sh' },
 ];
 const music = { on: false, theme: -1, step: 0, next: 0, timer: null, tempoMul: 1 };   // tempoMul: boss themes speed up as the boss is hurt
 let noiseBuf = null;
@@ -332,7 +338,7 @@ function musicStart(theme, delay) {
 // The menus play theme 0 (Night Plains, the first level's music), so it carries straight on into the first stage.
 // Theme 9 is a slower, jazzier alternative that is currently unused: set MENU_THEME to 9 to bring it back.
 const MENU_THEME = 0, BOSS_THEME = 10;
-const STAGE_THEME = [0, 1, 2, 3, 4, 5, 6, 7, 11, 12, 13];   // which music theme each stage plays (8 and 10 are the boss themes, 9 the unused menu theme)
+const STAGE_THEME = [0, 1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14];   // which music theme each stage plays (8 and 10 are the boss themes, 9 the unused menu theme)
 function syncMusic() {
   const menu = state === 'home' || state === 'select' || state === 'create';
   // In a boss fight the boss theme takes over from the stage theme (the Overlord has its own, theme 8).
@@ -782,6 +788,7 @@ const FALLERS = [
   ['crystal', 0, 2], ['geode', 0, 2], ['minecart', 0, 1.5],
   // More hazards that several stages share
   ['bomb', 6, 1.5], ['spikelet', 8, 1.5], ['sawblade', 10, 1.5], ['arrow', 12, 1.5],
+  ['thundercloud', 0, 2], ['twister', 0, 2], ['spikeballoon', 0, 1.5],
 ];
 // Dodge stages reuse the Run zones' scenery, colors and music; a stage ends when its boss is beaten (see STAGE_LEN).
 // Each stage only drops hazards from its own list.
@@ -797,6 +804,7 @@ const DODGE_STAGES = [
   ['drone', 'hovercar', 'barrier', 'comet', 'bolt', 'curtain', 'wobble'],          // Neon City
   ['gumdrop', 'candycane', 'donut', 'comet', 'bolt', 'curtain', 'wobble'],         // Candy Land
   ['crystal', 'geode', 'minecart', 'boulder', 'bolt', 'curtain', 'anvil'],         // Crystal Caves
+  ['thundercloud', 'twister', 'spikeballoon', 'comet', 'bolt', 'curtain', 'wobble'], // Cloud Kingdom
 ];
 function pickWeighted(list) {
   let r = Math.random() * list.reduce((a, f) => a + f[2], 0);
@@ -901,6 +909,12 @@ function spawnFaller(diff, forceKind) {
       const cx = rnd(14, W - 70);
       for (let i = 0; i < 4; i++) obs.push({ type:'spikelet', w: 6, h: 12, x: cx + i * 14, y: -12 - rnd(0, 20), vy: 170 + diff*70 });
       break; }
+    case 'thundercloud': { const bx = rnd(30, W - 30);   // Clouds: a storm cloud drifting down
+      obs.push({ type:'thundercloud', w: 22, h: 12, baseX: bx, x: bx, y: -12, vy: 45 + diff*35, sway: rnd(16, 36), swayRate: rnd(1.2, 2), swayT: rnd(0, 6) }); break; }
+    case 'twister': { const bx = rnd(30, W - 30);   // Clouds: a twister weaving down fast
+      obs.push({ type:'twister', w: 12, h: 22, baseX: bx, x: bx, y: -22, vy: 110 + diff*70, sway: rnd(24, 44), swayRate: rnd(3.5, 5), swayT: rnd(0, 6) }); break; }
+    case 'spikeballoon': { const bx = rnd(30, W - 30);   // Clouds: a spiky balloon floating down
+      obs.push({ type:'spikeballoon', w: 14, h: 18, baseX: bx, x: bx, y: -18, vy: 60 + diff*40, sway: rnd(12, 26), swayRate: rnd(1.6, 2.4), swayT: rnd(0, 6) }); break; }
     case 'anvil':     // fast and heavy, with a warning mark first
       obs.push({ type:'anvil', x: rnd(6, W - 28), y: -16, w: 22, h: 14, vy: 210 + diff*100, warn: 0.55 * D().warn }); break;
   }
@@ -923,6 +937,7 @@ const ZONE_HAZARDS = [
   ['hovercar', 'barrier', 'drone', 'spikes', 'beam', 'storm'],  // Neon City
   ['gumdrop', 'candycane', 'donut', 'spikes', 'beam', 'storm'],  // Candy Land
   ['crystal', 'geode', 'minecart', 'spikes', 'beam', 'storm'],   // Crystal Caves
+  ['twister', 'spikeballoon', 'thundercloud', 'spikes', 'beam', 'storm'],   // Cloud Kingdom
 ];
 // More obstacles, shared across stages (Dodge's row of falling spikes is Run's pop-up spikes)
 [[0, 'sawblade', 'arrow'], [1, 'bomb', 'spikelet'], [2, 'arrow'], [3, 'sawblade', 'spikelet'], [4, 'bomb', 'arrow'], [5, 'arrow'],
@@ -990,6 +1005,16 @@ function makeHazard(kind) {
       return { type:'arrow', dir: -1, w: 20, h: 5, y: bottom - 5, fast: 90 };
     }
     case 'popspikes':  return { type:'popspikes', w: 18, h: 0, maxH: 14, pop: 1.4, age: rnd(0, 1.4) };   // spikes that pop up and sink back
+    // ----- Cloud Kingdom -----
+    case 'twister':      return { type:'twister', w: 12, h: 24, fast: 45, swayAmp: 6, swayRate: 6, swayT: rnd(0, 6) };    // a whirling column that wobbles as it rushes in
+    case 'spikeballoon': {   // floats at head height, bobbing gently
+      const bottom = GROUND - P.size - 4 - rnd(0, Math.pow(jumpV(), 2) / 1400 * 0.4);
+      return { type:'spikeballoon', w: 14, h: 18, y: bottom - 18, y0: bottom - 18, bob: 8, bobRate: 2.2, bobT: rnd(0, 6), fast: 25 };
+    }
+    case 'thundercloud': {   // a low storm cloud sitting on the track
+      const bottom = GROUND - P.size - 2 - rnd(0, Math.pow(jumpV(), 2) / 1400 * 0.3);
+      return { type:'thundercloud', w: 22, h: 12, y: bottom - 12, y0: bottom - 12, bob: 5, bobRate: 3, bobT: rnd(0, 6), fast: 30 };
+    }
     case 'hand':       return { type:'hand', w: 12, h: 0, maxH: 20, pop: 1.5, age: rnd(0, 1.5) };   // a zombie hand that pops up and sinks back
     case 'storm': {   // lightning ahead of you: warning line, a strike, then flames left burning on the track
       // The bolt itself is harmless (your character can't sidestep); the flames it ignites are what you jump.
@@ -1156,10 +1181,10 @@ function isLive(o) {
 }
 
 // ---------- Bosses ----------
-// Every stage ends with a boss. All eleven share one body shape with their own colors, headgear and attacks.
+// Every stage ends with a boss. All twelve share one body shape with their own colors, headgear and attacks.
 // Stomp its head to hurt it (see startBoss for hit points). Dodge: it shoots, then dives and sits dazed on the ground.
 // Run: it shoots, then charges at you along the ground. Either way, land on top of it to deal damage.
-// After the eleventh boss, a story cutscene leads into the final boss, THE OVERLORD (bigger, three phases).
+// After the twelfth boss, a story cutscene leads into the final boss, THE OVERLORD (bigger, three phases).
 const BOSS_BASE = [
   '..........',
   '.kbbbbbbk.',
@@ -1184,6 +1209,7 @@ const BOSSES = [   // acc = the top row (horns, ears, crown...); row6 = optional
   { name: 'CYBER DRAGON',  acc: 'a.a.aa.a.a', pal: { b: '#ec407a', k: '#311b92', e: '#00e5ff', m: '#00e5ff', a: '#76ff03' } },
   { name: 'GINGER KING',   acc: '.a.aaaa.a.', row6: 'aabbbbbbaa', pal: { b: '#a1662f', k: '#3e2723', e: '#ffffff', m: '#f8bbd0', a: '#ff4081' } },
   { name: 'GEM WYRM',      acc: 'a.a.aa.a.a', row6: 'aabbbbbbaa', pal: { b: '#26a69a', k: '#004d40', e: '#ffeb3b', m: '#e040fb', a: '#b388ff' } },
+  { name: 'STORM ROC',     acc: '..a.aa.a..', row6: 'aabbbbbbaa', pal: { b: '#90caf9', k: '#1a237e', e: '#ffee58', m: '#ffee58', a: '#ffd54f' } },
 ];
 BOSSES.forEach(d => { d.map = BOSS_BASE.slice(); d.map[0] = d.acc; if (d.row6) d.map[6] = d.row6; });
 // The final boss: purple, crowned, glaring red eyes and a wide grin. It is drawn at 40px instead of 30px.
@@ -1196,9 +1222,9 @@ const WHITE_PAL = { b: '#fff', k: '#fff', e: '#fff', m: '#fff', a: '#fff' };
 const STAGE_LEN = { dodge: 50, run: 40 };   // seconds of regular play in a stage before its boss arrives
 // What each boss throws, by stage (Dodge sends these falling; Run sends them along the ground)
 const BOSS_SHOTS_DODGE = [['rock', 'comet', 'boulder'], ['cactus', 'tumble', 'rock'], ['icicle', 'snowman'], ['fireball', 'meteor'],
-                          ['coconut', 'crate'], ['jelly', 'anchor'], ['saucer', 'comet'], ['ghost', 'bat', 'pumpkin'], ['drone', 'hovercar', 'barrier'], ['gumdrop', 'candycane', 'donut'], ['crystal', 'geode', 'minecart']];
+                          ['coconut', 'crate'], ['jelly', 'anchor'], ['saucer', 'comet'], ['ghost', 'bat', 'pumpkin'], ['drone', 'hovercar', 'barrier'], ['gumdrop', 'candycane', 'donut'], ['crystal', 'geode', 'minecart'], ['thundercloud', 'twister', 'spikeballoon']];
 const BOSS_SHOTS_RUN = [['cactus', 'crate', 'spikes', 'log'], ['tumbleweed', 'cactus', 'log'], ['icicle', 'snowman', 'iceblock'], ['fireball', 'flames', 'crate'],
-                        ['snake', 'log', 'crate'], ['jelly', 'crab', 'coral'], ['saucer', 'crate', 'spikes'], ['tomb', 'ghost', 'spikes'], ['hovercar', 'barrier', 'spikes'], ['gumdrop', 'candycane', 'donut'], ['crystal', 'geode', 'minecart']];
+                        ['snake', 'log', 'crate'], ['jelly', 'crab', 'coral'], ['saucer', 'crate', 'spikes'], ['tomb', 'ghost', 'spikes'], ['hovercar', 'barrier', 'spikes'], ['gumdrop', 'candycane', 'donut'], ['crystal', 'geode', 'minecart'], ['twister', 'spikeballoon', 'thundercloud']];
 // The Overlord throws everything the guardians did
 const ALL_SHOTS_DODGE = [...new Set(BOSS_SHOTS_DODGE.flat())], ALL_SHOTS_RUN = [...new Set(BOSS_SHOTS_RUN.flat())];
 
@@ -1300,7 +1326,7 @@ function bossDefeated() {
   boss = null;
   if (wasFinal) { obs = []; finaleDone = true; arena = false; startCutscene('post'); return; }   // the ending
   obs.push(mode === 'run' ? { type:'heart', x: W + 10, y: GROUND - 30, w: 12, h: 12 } : { type:'heart', x: W / 2 - 6, y: -12, w: 12, h: 12, vy: 70 });   // a heart for winning
-  if (!finaleDone && zone % BOSSES.length === BOSSES.length - 1) { startCutscene('pre'); return; }   // all eleven guardians are down: the story moves on
+  if (!finaleDone && zone % BOSSES.length === BOSSES.length - 1) { startCutscene('pre'); return; }   // all twelve guardians are down: the story moves on
   phase = 'stage'; stageT = 0; spawnT = 2.0;
   zone++; zoneBanner = 2.4; score += 100;           // on to the next themed stage
 }
@@ -1434,7 +1460,7 @@ function drawBoss() {
 // ENTER / SPACE / a tap advances the text (the first press finishes the line); ESC or SKIP jumps to the end of the scene.
 const CUT_LINES = {
   pre: [
-    { who: '', text: 'THE ELEVEN GUARDIANS HAVE FALLEN...' },
+    { who: '', text: 'THE TWELVE GUARDIANS HAVE FALLEN...' },
     { who: 'OVERLORD', text: 'WELL DONE, TINY HERO.' },
     { who: 'OVERLORD', text: 'BUT IT WAS I WHO SENT THEM.' },
     { who: 'HERO', text: "THEN I'LL STOP YOU TOO!" },
@@ -1478,9 +1504,9 @@ function drawCutscene() {
   if (post) { ctx.globalAlpha = Math.min(1, (i + 1) / lines.length) * 0.55; rect(0, 0, W, CUT_GROUND, '#ff8a50'); ctx.globalAlpha = 1; }
   stars.forEach(s => { if (s.y < CUT_GROUND - 6) rect(s.x, s.y, s.z, s.z, s.z === 2 ? '#fff' : '#8888bb'); });
   rect(0, CUT_GROUND, W, 24, post ? '#3a2a4a' : '#1a0f26'); rect(0, CUT_GROUND, W, 3, post ? '#6a4a8a' : '#3a1f4a');
-  if (!post) {                                           // the eleven guardians you beat, lined up along the top
+  if (!post) {                                           // the twelve guardians you beat, lined up along the top
     ctx.globalAlpha = i === 0 ? 1 : 0.35;
-    for (let n = 0; n < BOSSES.length; n++) drawSpriteN(BOSSES[n].map, BOSSES[n].pal, 12 + n * 28, 20, 1);
+    for (let n = 0; n < BOSSES.length; n++) drawSpriteN(BOSSES[n].map, BOSSES[n].pal, 12 + n * 25, 20, 1);
     ctx.globalAlpha = 1;
   }
   const hop = post && i >= 1 ? Math.abs(Math.sin(cut.t * 5)) * 8 : 0;   // the hero does a victory hop afterwards
@@ -1730,7 +1756,7 @@ function text(str, x, y, size=8, color='#fff', align='left', shadow=true) {
 function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); }
 
 // Each stage / zone has its own scenery, colors and music; the next one begins when its boss is beaten.
-const NZONES = 11;   // the normal themed zones; ZONES has one more entry, the final arena
+const NZONES = 12;   // the normal themed zones; ZONES has one more entry, the final arena
 const ZONES = [
   { name: 'NIGHT PLAINS',  sky: ['#0b0b2e', '#3a1c5e'], ground: ['#2e7d32', '#66bb6a', '#1b5e20'], sil: '#2a1550' },
   { name: 'DESERT SUNSET', sky: ['#3a1050', '#ff8a50'], ground: ['#a1662f', '#d9a066', '#6d4421'], sil: '#6b2a45' },
@@ -1743,7 +1769,8 @@ const ZONES = [
   { name: 'NEON CITY',     sky: ['#12002e', '#d81b60'], ground: ['#1a1233', '#3d2b73', '#0d0820'], sil: '#2a0a4a' },
   { name: 'CANDY LAND',    sky: ['#ff80ab', '#fff3e0'], ground: ['#6d4330', '#f48fb1', '#4a2c1e'], sil: '#f06292' },
   { name: 'CRYSTAL CAVES', sky: ['#0a0a1f', '#2e2a5c'], ground: ['#3b3358', '#6a5fa0', '#241f3d'], sil: '#1a1840' },
-  { name: 'FINAL BATTLE',  sky: ['#0a0010', '#4a0a2a'], ground: ['#2a1030', '#5a2060', '#150818'], sil: '#1a0a20' },   // the Overlord's arena (index 11)
+  { name: 'CLOUD KINGDOM', sky: ['#4fc3f7', '#e1f5fe'], ground: ['#cfd8dc', '#ffffff', '#90a4ae'], sil: '#b3e5fc' },
+  { name: 'FINAL BATTLE',  sky: ['#0a0010', '#4a0a2a'], ground: ['#2a1030', '#5a2060', '#150818'], sil: '#1a0a20' },   // the Overlord's arena (index 12)
 ];
 
 // Background scenery for each zone, drawn as silhouettes that scroll slower than the ground (parallax).
@@ -1778,7 +1805,9 @@ function drawScenery(zi, off) {
                 pyramid(cx - 8, GROUND, 14, h, c); pyramid(cx + 6, GROUND, 18, h * 0.7, c); pyramid(cx + 16, GROUND, 10, h * 0.45, c);
                 rect(cx - 9, GROUND - h + 2, 2, 3, Math.floor(t * 2 + n) % 2 ? '#b388ff' : '#80deea');
                 rect(cx + 6, GROUND - h * 0.7 + 2, 2, 3, Math.floor(t * 2 + n) % 2 ? '#80deea' : '#b388ff'); break; }
-      case 11: { const h = 50 + hs * 30; pyramid(cx, GROUND, 26, h, c); if (Math.floor(t * 3 + n) % 2) rect(cx - 1, GROUND - h - 2, 2, 2, '#ff1744'); break; }   // dark spires with red lights
+      case 11: { const cy = GROUND - 30 - hs * 40, sw = Math.round(Math.sin(t * 0.6 + n) * 4);                        // drifting puffy clouds
+                disc(cx + sw, cy, 10, c); disc(cx + 12 + sw, cy + 3, 8, c); disc(cx - 11 + sw, cy + 4, 7, c); rect(cx - 16 + sw, cy + 6, 36, 4, c); break; }
+      case 12: { const h = 50 + hs * 30; pyramid(cx, GROUND, 26, h, c); if (Math.floor(t * 3 + n) % 2) rect(cx - 1, GROUND - h - 2, 2, 2, '#ff1744'); break; }   // dark spires with red lights
       case 7: rect(cx - 2, GROUND - 34, 4, 34, c); rect(cx - 12, GROUND - 28, 12, 3, c); rect(cx + 2, GROUND - 22, 10, 3, c);
               rect(cx - 12, GROUND - 32, 3, 6, c); rect(cx + 8, GROUND - 26, 3, 6, c); rect(x + 44, GROUND - 12, 10, 12, c); break;   // dead trees and graves
     }
@@ -1875,6 +1904,22 @@ function drawObstacle(o) {
   }
   if (o.type === 'popspikes') {
     for (let i = 0; i < 3; i++) { rect(x + i * 6 + 2, y, 2, o.h, '#eceff1'); rect(x + i * 6 + 1, y + Math.floor(o.h / 2), 4, Math.ceil(o.h / 2), '#b0bec5'); rect(x + i * 6, y + o.h - 2, 6, 2, '#78909c'); }
+    return;
+  }
+  // ----- Cloud Kingdom -----
+  if (o.type === 'thundercloud') {
+    rect(x + 4, y, 14, 6, '#78909c'); rect(x, y + 3, 22, 6, '#607d8b'); rect(x + 2, y + 1, 5, 3, '#90a4ae');
+    if (Math.floor(t * 6) % 3 === 0) { rect(x + 10, y + 9, 3, 2, '#ffee58'); rect(x + 8, y + 11, 3, 1, '#ffee58'); }   // a crackle of lightning underneath
+    return;
+  }
+  if (o.type === 'twister') {   // a spinning funnel, wider at the top
+    for (let r = 0; r < o.h; r += 3) { const ww = Math.max(4, Math.round(o.w * (1 - r / (o.h * 1.15)))), sh = Math.round(Math.sin(t * 10 + r * 0.7) * 1.5); rect(x + (o.w - ww) / 2 + sh, y + r, ww, 3, r % 6 ? '#b0bec5' : '#eceff1'); }
+    return;
+  }
+  if (o.type === 'spikeballoon') {
+    rect(x + 3, y + 1, 8, 12, '#ef5350'); rect(x + 1, y + 3, 12, 8, '#ef5350'); rect(x + 3, y + 3, 2, 3, '#ffcdd2');
+    rect(x + 6, y - 1, 2, 2, '#eceff1'); rect(x - 1, y + 6, 2, 2, '#eceff1'); rect(x + 13, y + 6, 2, 2, '#eceff1');   // spikes
+    rect(x + 6, y + 13, 2, 3, '#8d6e63'); rect(x + 5, y + 16, 4, 2, '#8d6e63');                                      // string and basket
     return;
   }
   // ----- Crystal Caves -----
