@@ -213,6 +213,12 @@ const THEMES = [
     arp:  [0,83,0,79,0,83,0,79,    0,83,0,79,0,83,0,79,    0,84,0,79,0,84,0,79,    0,87,0,83,0,87,0,83],
     bass: [...BOSS_BASS(40), ...BOSS_BASS(40), ...BOSS_BASS(36), ...BOSS_BASS(35)],
     drums: 'khshkksh'.repeat(3) + 'khshkhss' },
+  // Theme 11: Neon City, the ninth stage. Synthwave: a pulsing bass on A-F, a bright square arpeggio over a slow lead. 16 steps.
+  { name: 'Neon City', bpm: 124, wave: 'square', leadVol: 0.8, vol: 0.95,
+    lead:  [69,0,0,72,0,0,76,0, 74,0,0,72,0,0,77,0],
+    arp:   [81,0,84,0,88,0,84,0, 81,0,84,0,89,0,84,0],
+    bass:  [33,33,45,33,33,45,33,45, 29,29,41,29,29,41,29,41],
+    drums: 'k.hhk.hsk.hhk.hs' },
 ];
 const music = { on: false, theme: -1, step: 0, next: 0, timer: null, tempoMul: 1 };   // tempoMul: boss themes speed up as the boss is hurt
 let noiseBuf = null;
@@ -314,11 +320,12 @@ function musicStart(theme, delay) {
 // The menus play theme 0 (Night Plains, the first level's music), so it carries straight on into the first stage.
 // Theme 9 is a slower, jazzier alternative that is currently unused: set MENU_THEME to 9 to bring it back.
 const MENU_THEME = 0, BOSS_THEME = 10;
+const STAGE_THEME = [0, 1, 2, 3, 4, 5, 6, 7, 11];   // which music theme each stage plays (8 and 10 are the boss themes, 9 the unused menu theme)
 function syncMusic() {
   const menu = state === 'home' || state === 'select' || state === 'create';
   // In a boss fight the boss theme takes over from the stage theme (the Overlord has its own, theme 8).
   const fighting = state === 'play' && phase === 'boss' && boss;
-  const want = menu ? MENU_THEME : state === 'play' ? (arena ? 8 : fighting ? BOSS_THEME : zone % NZONES) : -1;
+  const want = menu ? MENU_THEME : state === 'play' ? (arena ? 8 : fighting ? BOSS_THEME : STAGE_THEME[zone % NZONES]) : -1;
   // The harder you hit a boss, the faster its music gets: +5% tempo for every hit it has taken
   music.tempoMul = fighting && (music.theme === BOSS_THEME || music.theme === 8) ? 1 + 0.05 * (boss.maxHp - boss.hp) : 1;
   if (want === music.theme) return;
@@ -759,6 +766,7 @@ const FALLERS = [
   ['cactus', 0, 2], ['tumble', 0, 2], ['icicle', 0, 2], ['snowman', 0, 1.5], ['hail', 0, 1.5],
   ['fireball', 0, 2], ['meteor', 0, 1.5], ['coconut', 0, 2], ['crate', 0, 1.5], ['jelly', 0, 2],
   ['anchor', 0, 1.5], ['saucer', 0, 2], ['ghost', 0, 2], ['tomb', 0, 1.5], ['bat', 0, 2], ['pumpkin', 0, 2],
+  ['drone', 0, 2], ['hovercar', 0, 2], ['barrier', 0, 1.5],
 ];
 // Dodge stages reuse the Run zones' scenery, colors and music; a stage ends when its boss is beaten (see STAGE_LEN).
 // Each stage only drops hazards from its own list.
@@ -771,6 +779,7 @@ const DODGE_STAGES = [
   ['jelly', 'anchor', 'wobble', 'boulder', 'bolt', 'curtain', 'bouncer'],          // Deep Sea
   ['saucer', 'comet', 'crate', 'boulder', 'bolt', 'curtain', 'anvil'],             // Space Station
   ['ghost', 'tomb', 'bat', 'pumpkin', 'bolt', 'curtain', 'wobble'],                // Haunted Night
+  ['drone', 'hovercar', 'barrier', 'comet', 'bolt', 'curtain', 'wobble'],          // Neon City
 ];
 function pickWeighted(list) {
   let r = Math.random() * list.reduce((a, f) => a + f[2], 0);
@@ -843,6 +852,13 @@ function spawnFaller(diff, forceKind) {
       obs.push({ type:'bat', w: 14, h: 10, baseX: bx, x: bx, y: -10, vy: 110 + diff*80, sway: rnd(26, 50), swayRate: rnd(4, 6), swayT: rnd(0, 6) }); break; }
     case 'pumpkin':   // Haunted: a bouncing pumpkin
       obs.push({ type:'pumpkin', w: 14, h: 14, x: rnd(20, W - 34), y: -14, vy: 100, g: 380, vx: side() * rnd(25, 55), bounces: 3 }); break;
+    case 'drone': { const bx = rnd(30, W - 30);   // Neon: a drone weaving down
+      obs.push({ type:'drone', w: 14, h: 10, baseX: bx, x: bx, y: -10, vy: 90 + diff*70, sway: rnd(20, 42), swayRate: rnd(3, 4.5), swayT: rnd(0, 6) }); break; }
+    case 'hovercar': {  // Neon: a hover-car streaking across on a shallow diagonal
+      const d = side();
+      obs.push({ type:'hovercar', dir: d, w: 22, h: 10, x: d > 0 ? rnd(-30, W * 0.4) : rnd(W * 0.6, W + 10), y: -10, vx: d * rnd(60, 100), vy: 80 + diff*60 }); break; }
+    case 'barrier':   // Neon: a glowing road barrier drops in
+      obs.push({ type:'barrier', w: 20, h: 12, x: rnd(0, W - 20), y: -12, vy: 110 + diff*80 }); break;
     case 'anvil':     // fast and heavy, with a warning mark first
       obs.push({ type:'anvil', x: rnd(6, W - 28), y: -16, w: 22, h: 14, vy: 210 + diff*100, warn: 0.55 * D().warn }); break;
   }
@@ -862,6 +878,7 @@ const ZONE_HAZARDS = [
   ['jelly', 'crab', 'coral', 'spikes', 'beam', 'storm'],        // Deep Sea
   ['laser', 'saucer', 'crate', 'spikes', 'beam', 'storm'],      // Space Station
   ['tomb', 'ghost', 'hand', 'spikes', 'beam', 'storm'],         // Haunted Night
+  ['hovercar', 'barrier', 'drone', 'spikes', 'beam', 'storm'],  // Neon City
 ];
 function makeHazard(kind) {
   const ri = (a, b) => Math.round(rnd(a, b));
@@ -899,6 +916,13 @@ function makeHazard(kind) {
     case 'ghost': {    // floats in at head height, bobbing; passes harmlessly over a running player
       const bottom = GROUND - P.size - 4 - rnd(0, Math.pow(jumpV(), 2) / 1400 * 0.5);
       return { type:'ghost', w: 14, h: 16, y: bottom - 16, y0: bottom - 16, bob: 10, bobRate: 2.4, bobT: rnd(0, 6), fast: 20 };
+    }
+    // ----- Neon City -----
+    case 'hovercar':   return { type:'hovercar', dir: -1, w: 22, h: 10, fast: 60 };    // a low car streaking in faster than the ground
+    case 'barrier':    return { type:'barrier', w: 16, h: ri(14, 22) };
+    case 'drone': {    // hovers at head height, bobbing quickly
+      const bottom = GROUND - P.size - 4 - rnd(0, Math.pow(jumpV(), 2) / 1400 * 0.4);
+      return { type:'drone', w: 14, h: 10, y: bottom - 10, y0: bottom - 10, bob: 7, bobRate: 4.5, bobT: rnd(0, 6), fast: 35 };
     }
     case 'hand':       return { type:'hand', w: 12, h: 0, maxH: 20, pop: 1.5, age: rnd(0, 1.5) };   // a zombie hand that pops up and sinks back
     case 'storm': {   // lightning ahead of you: warning line, a strike, then flames left burning on the track
@@ -1066,10 +1090,10 @@ function isLive(o) {
 }
 
 // ---------- Bosses ----------
-// Every stage ends with a boss. All eight share one body shape with their own colors, headgear and attacks.
+// Every stage ends with a boss. All nine share one body shape with their own colors, headgear and attacks.
 // Stomp its head to hurt it (see startBoss for hit points). Dodge: it shoots, then dives and sits dazed on the ground.
 // Run: it shoots, then charges at you along the ground. Either way, land on top of it to deal damage.
-// After the eighth boss, a story cutscene leads into the final boss, THE OVERLORD (bigger, three phases).
+// After the ninth boss, a story cutscene leads into the final boss, THE OVERLORD (bigger, three phases).
 const BOSS_BASE = [
   '..........',
   '.kbbbbbbk.',
@@ -1091,6 +1115,7 @@ const BOSSES = [   // acc = the top row (horns, ears, crown...); row6 = optional
   { name: 'GIANT CRAB',    acc: 'a........a', row6: 'aabbbbbbaa', pal: { b: '#e53935', k: '#7f1d1d', e: '#fff59d', m: '#ffcdd2', a: '#ff7043' } },
   { name: 'MEGA ROBOT',    acc: '....aa....', pal: { b: '#78909c', k: '#263238', e: '#00e5ff', m: '#37474f', a: '#ff5252' } },
   { name: 'SKULL KING',    acc: '..a.aa.a..', pal: { b: '#eceff1', k: '#37474f', e: '#000000', m: '#37474f', a: '#ffd54f' } },
+  { name: 'CYBER DRAGON',  acc: 'a.a.aa.a.a', pal: { b: '#ec407a', k: '#311b92', e: '#00e5ff', m: '#00e5ff', a: '#76ff03' } },
 ];
 BOSSES.forEach(d => { d.map = BOSS_BASE.slice(); d.map[0] = d.acc; if (d.row6) d.map[6] = d.row6; });
 // The final boss: purple, crowned, glaring red eyes and a wide grin. It is drawn at 40px instead of 30px.
@@ -1103,9 +1128,9 @@ const WHITE_PAL = { b: '#fff', k: '#fff', e: '#fff', m: '#fff', a: '#fff' };
 const STAGE_LEN = { dodge: 50, run: 40 };   // seconds of regular play in a stage before its boss arrives
 // What each boss throws, by stage (Dodge sends these falling; Run sends them along the ground)
 const BOSS_SHOTS_DODGE = [['rock', 'comet', 'boulder'], ['cactus', 'tumble', 'rock'], ['icicle', 'snowman'], ['fireball', 'meteor'],
-                          ['coconut', 'crate'], ['jelly', 'anchor'], ['saucer', 'comet'], ['ghost', 'bat', 'pumpkin']];
+                          ['coconut', 'crate'], ['jelly', 'anchor'], ['saucer', 'comet'], ['ghost', 'bat', 'pumpkin'], ['drone', 'hovercar', 'barrier']];
 const BOSS_SHOTS_RUN = [['cactus', 'crate', 'spikes', 'log'], ['tumbleweed', 'cactus', 'log'], ['icicle', 'snowman', 'iceblock'], ['fireball', 'flames', 'crate'],
-                        ['snake', 'log', 'crate'], ['jelly', 'crab', 'coral'], ['saucer', 'crate', 'spikes'], ['tomb', 'ghost', 'spikes']];
+                        ['snake', 'log', 'crate'], ['jelly', 'crab', 'coral'], ['saucer', 'crate', 'spikes'], ['tomb', 'ghost', 'spikes'], ['hovercar', 'barrier', 'spikes']];
 // The Overlord throws everything the guardians did
 const ALL_SHOTS_DODGE = [...new Set(BOSS_SHOTS_DODGE.flat())], ALL_SHOTS_RUN = [...new Set(BOSS_SHOTS_RUN.flat())];
 
@@ -1130,7 +1155,17 @@ function startBoss(final) {
   phase = 'boss'; bossBanner = final ? 3.2 : 2.6; if (!final) bossSeen = true; sfx.bossIntro();
 }
 
+// A volley that fans out from the boss in a spread: slip between the shots.
+function bossFan(b) {
+  const bs = b.final ? 1 : 0.75 + 0.25 * Math.min(1, zone / 7), n = b.final ? 7 : 5, col = b.def.pal.m;
+  for (let i = 0; i < n; i++) {
+    const a = (i - (n - 1) / 2) * 0.34;                  // radians off straight down
+    obs.push({ type:'bossball', col, w: 10, h: 10, x: b.x + b.sz / 2 - 5, y: b.y + b.sz - 6, vx: Math.sin(a) * 130 * bs, vy: Math.cos(a) * 130 * bs });
+  }
+  sfx.warn(); sfx.boom();
+}
 function bossShotDodge(b) {
+  if (b.shots % 5 === 4) { b.shots++; bossFan(b); return; }   // every fifth throw is a fan of shots
   const kinds = b.final ? ALL_SHOTS_DODGE : BOSS_SHOTS_DODGE[zone % BOSSES.length];
   // From its second phase the Overlord also calls down lightning on every third attack
   const k = (b.final && finalPhase(b) >= 1 && b.shots % 3 === 2) ? 'bolt' : kinds[Math.floor(Math.random() * kinds.length)];
@@ -1151,6 +1186,12 @@ function bossShotDodge(b) {
 function bossShotRun(b) {
   const kinds = b.final ? ALL_SHOTS_RUN : BOSS_SHOTS_RUN[zone % BOSSES.length];
   const kind = (b.final && finalPhase(b) >= 1 && b.shots % 3 === 2) ? 'storm' : kinds[Math.floor(Math.random() * kinds.length)];
+  // Every fifth throw is a row of three shots racing in low, close together: one good jump clears the lot.
+  if (b.shots % 5 === 4) {
+    b.shots++;
+    for (let i = 0; i < 3; i++) obs.push({ type:'bossball', col: b.def.pal.m, x: b.x - 12 - i * 20, y: GROUND - 10, w: 10, h: 10, fast: 50 });
+    sfx.warn(); return;
+  }
   // Every fourth throw is a low shockwave scuttling along the ground, faster than the scroll: jump it.
   if (b.shots % 4 === 3) {
     b.shots++;
@@ -1191,7 +1232,7 @@ function bossDefeated() {
   boss = null;
   if (wasFinal) { obs = []; finaleDone = true; arena = false; startCutscene('post'); return; }   // the ending
   obs.push(mode === 'run' ? { type:'heart', x: W + 10, y: GROUND - 30, w: 12, h: 12 } : { type:'heart', x: W / 2 - 6, y: -12, w: 12, h: 12, vy: 70 });   // a heart for winning
-  if (!finaleDone && zone % BOSSES.length === BOSSES.length - 1) { startCutscene('pre'); return; }   // all eight guardians are down: the story moves on
+  if (!finaleDone && zone % BOSSES.length === BOSSES.length - 1) { startCutscene('pre'); return; }   // all nine guardians are down: the story moves on
   phase = 'stage'; stageT = 0; spawnT = 2.0;
   zone++; zoneBanner = 2.4; score += 100;           // on to the next themed stage
 }
@@ -1325,7 +1366,7 @@ function drawBoss() {
 // ENTER / SPACE / a tap advances the text (the first press finishes the line); ESC or SKIP jumps to the end of the scene.
 const CUT_LINES = {
   pre: [
-    { who: '', text: 'THE EIGHT GUARDIANS HAVE FALLEN...' },
+    { who: '', text: 'THE NINE GUARDIANS HAVE FALLEN...' },
     { who: 'OVERLORD', text: 'WELL DONE, TINY HERO.' },
     { who: 'OVERLORD', text: 'BUT IT WAS I WHO SENT THEM.' },
     { who: 'HERO', text: "THEN I'LL STOP YOU TOO!" },
@@ -1369,7 +1410,7 @@ function drawCutscene() {
   if (post) { ctx.globalAlpha = Math.min(1, (i + 1) / lines.length) * 0.55; rect(0, 0, W, CUT_GROUND, '#ff8a50'); ctx.globalAlpha = 1; }
   stars.forEach(s => { if (s.y < CUT_GROUND - 6) rect(s.x, s.y, s.z, s.z, s.z === 2 ? '#fff' : '#8888bb'); });
   rect(0, CUT_GROUND, W, 24, post ? '#3a2a4a' : '#1a0f26'); rect(0, CUT_GROUND, W, 3, post ? '#6a4a8a' : '#3a1f4a');
-  if (!post) {                                           // the eight guardians you beat, lined up along the top
+  if (!post) {                                           // the nine guardians you beat, lined up along the top
     ctx.globalAlpha = i === 0 ? 1 : 0.35;
     for (let n = 0; n < BOSSES.length; n++) drawSpriteN(BOSSES[n].map, BOSSES[n].pal, 20 + n * 30, 12, 1);
     ctx.globalAlpha = 1;
@@ -1621,7 +1662,7 @@ function text(str, x, y, size=8, color='#fff', align='left', shadow=true) {
 function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); }
 
 // Each stage / zone has its own scenery, colors and music; the next one begins when its boss is beaten.
-const NZONES = 8;   // the normal themed zones; ZONES has one more entry, the final arena
+const NZONES = 9;   // the normal themed zones; ZONES has one more entry, the final arena
 const ZONES = [
   { name: 'NIGHT PLAINS',  sky: ['#0b0b2e', '#3a1c5e'], ground: ['#2e7d32', '#66bb6a', '#1b5e20'], sil: '#2a1550' },
   { name: 'DESERT SUNSET', sky: ['#3a1050', '#ff8a50'], ground: ['#a1662f', '#d9a066', '#6d4421'], sil: '#6b2a45' },
@@ -1631,7 +1672,8 @@ const ZONES = [
   { name: 'DEEP SEA',      sky: ['#031a3a', '#1f7aa8'], ground: ['#c2a878', '#e6d3a3', '#8c7a52'], sil: '#0b3d63' },
   { name: 'SPACE STATION', sky: ['#05030f', '#1a1440'], ground: ['#4a5568', '#718096', '#2d3748'], sil: '#241a55' },
   { name: 'HAUNTED NIGHT', sky: ['#0a120f', '#2b3a2d'], ground: ['#2a2a35', '#4a4a5a', '#1a1a22'], sil: '#141c18' },
-  { name: 'FINAL BATTLE',  sky: ['#0a0010', '#4a0a2a'], ground: ['#2a1030', '#5a2060', '#150818'], sil: '#1a0a20' },   // the Overlord's arena (index 8)
+  { name: 'NEON CITY',     sky: ['#12002e', '#d81b60'], ground: ['#1a1233', '#3d2b73', '#0d0820'], sil: '#2a0a4a' },
+  { name: 'FINAL BATTLE',  sky: ['#0a0010', '#4a0a2a'], ground: ['#2a1030', '#5a2060', '#150818'], sil: '#1a0a20' },   // the Overlord's arena (index 9)
 ];
 
 // Background scenery for each zone, drawn as silhouettes that scroll slower than the ground (parallax).
@@ -1657,7 +1699,10 @@ function drawScenery(zi, off) {
                 rect(cx - 8 + k * 8 + Math.round(Math.sin(t * 2 + y * 0.15 + k + n) * 2), GROUND - y - 6, 3, 6, c); break;
       case 6: { const h = 30 + hs * 30; rect(cx - 6, GROUND - h, 12, h, c); rect(cx - 1, GROUND - h - 10, 2, 10, c);
                 if (Math.floor(t * 2 + n) % 2) rect(cx - 1, GROUND - h - 12, 2, 2, '#ff5252'); break; }                 // towers with blinking lights
-      case 8: { const h = 50 + hs * 30; pyramid(cx, GROUND, 26, h, c); if (Math.floor(t * 3 + n) % 2) rect(cx - 1, GROUND - h - 2, 2, 2, '#ff1744'); break; }   // dark spires with red lights
+      case 8: { const h = 34 + hs * 36; rect(cx - 12, GROUND - h, 24, h, c);                                           // neon skyscrapers with lit windows
+                for (let wy = GROUND - h + 5; wy < GROUND - 6; wy += 8) for (let wx = 0; wx < 2; wx++) if ((n * 7 + wy + wx * 3) % 5 < 3) rect(cx - 8 + wx * 10, wy, 4, 3, wx ? '#00e5ff' : '#ff4081');
+                if (hs > 0.6) rect(cx - 1, GROUND - h - 8, 2, 8, c); break; }
+      case 9: { const h = 50 + hs * 30; pyramid(cx, GROUND, 26, h, c); if (Math.floor(t * 3 + n) % 2) rect(cx - 1, GROUND - h - 2, 2, 2, '#ff1744'); break; }   // dark spires with red lights
       case 7: rect(cx - 2, GROUND - 34, 4, 34, c); rect(cx - 12, GROUND - 28, 12, 3, c); rect(cx + 2, GROUND - 22, 10, 3, c);
               rect(cx - 12, GROUND - 32, 3, 6, c); rect(cx + 8, GROUND - 26, 3, 6, c); rect(x + 44, GROUND - 12, 10, 12, c); break;   // dead trees and graves
     }
@@ -1666,7 +1711,7 @@ function drawScenery(zi, off) {
 }
 
 function drawBackground() {
-  const zi = arena ? 8 : zone % NZONES, Z = ZONES[zi];
+  const zi = arena ? NZONES : zone % NZONES, Z = ZONES[zi];
   const g = ctx.createLinearGradient(0, 0, 0, GROUND);
   g.addColorStop(0, Z.sky[0]); g.addColorStop(1, Z.sky[1]);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, GROUND);
@@ -1716,6 +1761,29 @@ function drawObstacle(o) {
     rect(x + (d < 0 ? 0 : 8), y + 6, 6, 4, '#ffcc80');
     rect(x + 3, y + 2 + f, 8, 8 - f, '#ff9800'); rect(x + 5, y + 4, 4, 6, '#fff3e0');
     rect(x + (d < 0 ? 9 : 2), y + 7, 4, 3, 'rgba(255,204,128,.6)');
+    return;
+  }
+  if (o.type === 'bossball') {   // a boss's glowing shot, tinted in the boss's own colour
+    const c = o.col || '#ff5252';
+    rect(x + 2, y, o.w - 4, o.h, c); rect(x, y + 2, o.w, o.h - 4, c); rect(x + 3, y + 3, o.w - 6, o.h - 6, '#fff');
+    return;
+  }
+  // ----- Neon City -----
+  if (o.type === 'drone') {
+    const f = Math.floor(t * 20) % 2;
+    rect(x + 3, y + 3, 8, 5, '#90a4ae'); rect(x + 6, y + 4, 2, 2, '#ff1744'); rect(x + 5, y + 8, 4, 1, '#546e7a');
+    rect(x, y + 1 + f, 5, 1, '#00e5ff'); rect(x + 9, y + 1 + f, 5, 1, '#00e5ff'); rect(x + 2, y + 2, 1, 2, '#546e7a'); rect(x + 11, y + 2, 1, 2, '#546e7a');
+    return;
+  }
+  if (o.type === 'hovercar') {
+    rect(x, y + 4, o.w, 4, '#ec407a'); rect(x + 6, y, 10, 5, '#7e57c2'); rect(x + 8, y + 1, 6, 3, '#b2ebf2');
+    rect(x + (o.dir > 0 ? o.w - 3 : 0), y + 5, 3, 2, '#fff59d');                                        // headlight at the front
+    if (Math.floor(t * 16) % 2) rect(x + 2, y + 8, o.w - 4, 1, '#00e5ff');                              // flickering underglow
+    return;
+  }
+  if (o.type === 'barrier') {
+    rect(x, y, o.w, o.h, '#311b92'); rect(x + 1, y + 1, o.w - 2, 2, '#ff4081'); rect(x + 1, y + o.h - 3, o.w - 2, 2, '#00e5ff');
+    if (Math.floor(t * 4) % 2) rect(x + o.w / 2 - 1, y + o.h / 2 - 1, 2, 2, '#ffee58');                 // a blinking warning light
     return;
   }
   // ----- Jungle Run -----
