@@ -265,6 +265,7 @@ let P, obs, parts, spawnT, score, elapsed, shake, flash;
 
 function startGame() {
   const c = roster[sel];
+  rememberSel();
   const size = 8 * c.scale;
   P = { c, x: mode === 'run' ? 56 : W/2 - size/2, size, y: GROUND - size, vy: 0, jumps: 0, dj: 0, shield: false, bounce: false, slide: 0, slideCd: 0, hp: c.hp, maxHp: Math.max(c.hp, 5), inv: 0, dir: 1, walk: 0 };
   obs = []; parts = []; spawnT = mode === 'run' ? 1.4 : 1; score = 0; elapsed = 0; shake = 0; flash = 0;
@@ -318,7 +319,14 @@ function loadAvatars() {
     customs = (Array.isArray(raw) ? raw : []).filter(validAvatar).slice(0, MAX_AVATARS);
   } catch (e) { customs = []; }
 }
-function saveAvatars() { try { localStorage.setItem(AV_KEY, JSON.stringify(customs)); } catch (e) {} }
+// Returns true only if the browser really kept the data (some browsers block or silently drop storage).
+function saveAvatars() {
+  try {
+    const s = JSON.stringify(customs);
+    localStorage.setItem(AV_KEY, s);
+    return localStorage.getItem(AV_KEY) === s;
+  } catch (e) { return false; }
+}
 function avatarToChar(a) {
   const ar = ARCH[a.body], counts = {};
   for (const row of a.rows) for (const ch of row) if (ch !== '.') counts[ch] = (counts[ch] || 0) + 1;
@@ -330,7 +338,15 @@ function rebuildRoster() {
   roster = CHARS.concat(customs.map(avatarToChar));
   if (sel >= roster.length) sel = 0;
 }
+// Is browser storage usable at all? (Private windows and strict privacy settings can block it.)
+let storageOK = true;
+try { localStorage.setItem('retroDodgeProbe', '1'); localStorage.removeItem('retroDodgeProbe'); } catch (e) { storageOK = false; }
+// Remember which character was picked last, so reopening the game starts on it (not always on the first card).
+const LAST_KEY = 'retroDodgeLast';
+const charKey = c => (c.custom ? 'c:' : 'b:') + c.name;
+function rememberSel() { try { localStorage.setItem(LAST_KEY, charKey(roster[sel])); } catch (e) {} }
 loadAvatars(); rebuildRoster();
+try { const k = localStorage.getItem(LAST_KEY), i = roster.findIndex(c => charKey(c) === k); if (i >= 0) sel = i; } catch (e) {}
 // Character select shows four cards at a time; this is the index of the first visible one.
 const winStart = () => roster.length <= 4 ? 0 : Math.min(Math.max(sel - 3, 0), roster.length - 4);
 
@@ -381,8 +397,12 @@ function trySave() {
   if (editIdx < 0 && customs.length >= MAX_AVATARS) { toast('MAX ' + MAX_AVATARS + ' AVATARS: DELETE ONE'); sfx.move(); return; }
   const a = { name: aName, rows: toRows(grid), body: aBody };
   if (editIdx >= 0) customs[editIdx] = a; else { customs.push(a); editIdx = customs.length - 1; }
-  saveAvatars(); rebuildRoster(); sel = CHARS.length + editIdx;
-  toast('SAVED! FIND IT IN CHARACTER SELECT'); sfx.star();
+  const kept = saveAvatars();
+  rebuildRoster(); sel = CHARS.length + editIdx; rememberSel();
+  if (kept) {
+    toast('SAVED! FIND IT IN CHARACTER SELECT'); sfx.star();
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});   // ask the browser not to evict it
+  } else { storageOK = false; toast('NOT KEPT: BROWSER BLOCKS STORAGE'); sfx.move(); }
 }
 
 // ----- Editor layout (shared by drawing and hit-testing) -----
@@ -1134,7 +1154,10 @@ function drawSelect() {
     statBar('HP',  c.hp, 5, x + 6, CARD.y + 94, '#ff5252');
     statBar('SHD', Math.round(c.iframes * 2), 5, x + 6, CARD.y + 104, '#e1bee7');
   }
-  if (roster.length > 4) { text('<', 3, 112, 12, '#ffd54f'); text('>', W - 3, 112, 12, '#ffd54f', 'right'); }
+  if (roster.length > 4) {
+    text('<', 3, 112, 12, '#ffd54f'); text('>', W - 3, 112, 12, '#ffd54f', 'right');
+    text('< > MORE FIGHTERS (' + (sel + 1) + '/' + roster.length + ')', W / 2, 185, 6, '#ffd54f', 'center');   // your avatars are at the end
+  }
   if (Math.floor(t * 2) % 2) text('PRESS ENTER OR TAP TO START', W/2, 196, 10, '#fff', 'center');
   text('← → CHOOSE   ESC HOME   M MUTE', W/2, 216, 8, '#9a9ac0', 'center');
   text('Grab stars and hearts. Avoid everything else.', W/2, 228, 7, '#6a6a90', 'center');
@@ -1371,6 +1394,7 @@ function drawCreate() {
   const tip = TIPS[Math.floor(t / 4) % TIPS.length];
   text(tip[0], 152, 186, 6, '#9a9ac0'); text(tip[1], 152, 195, 6, '#9a9ac0');
   if (t < toastUntil) text(toastStr, 150, 206, 7, '#ffd54f');
+  else if (!storageOK) text("STORAGE OFF: AVATARS WON'T BE KEPT", 150, 206, 6, '#ff8a80');
 
   // Buttons
   uiButton(saveRect, 'SAVE', checks.every(c => c.ok), '#66bb6a', 8);
