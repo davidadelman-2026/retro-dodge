@@ -249,7 +249,7 @@ function musicStart(theme, delay) {
 }
 // Called every frame: Run mode plays the current zone's theme; everything else is silent.
 function syncMusic() {
-  const want = state === 'play' && mode === 'run' ? zone % THEMES.length : -1;
+  const want = state === 'play' ? zone % THEMES.length : -1;
   if (want === music.theme) return;
   if (want < 0) musicStop();
   else musicStart(want, music.on ? 1.0 : 0.5);   // longer gap on a zone change so the jingle plays first
@@ -668,6 +668,22 @@ function spawn() {
 const FALLERS = [
   ['rock', 0, 4], ['boulder', 5, 1.5], ['bolt', 8, 2], ['comet', 12, 2],
   ['wobble', 16, 1.5], ['curtain', 18, 1], ['bouncer', 20, 1.5], ['anvil', 25, 1.5],
+  // Themed hazards for the later stages (they only appear in the stage whose list includes them)
+  ['cactus', 0, 2], ['tumble', 0, 2], ['icicle', 0, 2], ['snowman', 0, 1.5], ['hail', 0, 1.5],
+  ['fireball', 0, 2], ['meteor', 0, 1.5], ['coconut', 0, 2], ['crate', 0, 1.5], ['jelly', 0, 2],
+  ['anchor', 0, 1.5], ['saucer', 0, 2], ['ghost', 0, 2], ['tomb', 0, 1.5], ['bat', 0, 2], ['pumpkin', 0, 2],
+];
+// Dodge stages change every 30 seconds and reuse the Run zones' scenery, colors and music.
+// Each stage only drops hazards from its own list.
+const DODGE_STAGES = [
+  ['rock', 'boulder', 'bolt', 'comet', 'wobble', 'curtain', 'bouncer', 'anvil'],   // Night Plains (the classics)
+  ['rock', 'cactus', 'tumble', 'comet', 'boulder', 'curtain', 'bolt'],             // Desert Sunset
+  ['icicle', 'snowman', 'hail', 'boulder', 'wobble', 'curtain', 'anvil'],          // Frozen Fields
+  ['fireball', 'meteor', 'rock', 'bolt', 'bouncer', 'curtain', 'anvil'],           // Lava Lands
+  ['coconut', 'crate', 'boulder', 'wobble', 'comet', 'curtain', 'bolt'],           // Jungle Run
+  ['jelly', 'anchor', 'wobble', 'boulder', 'bolt', 'curtain', 'bouncer'],          // Deep Sea
+  ['saucer', 'comet', 'crate', 'boulder', 'bolt', 'curtain', 'anvil'],             // Space Station
+  ['ghost', 'tomb', 'bat', 'pumpkin', 'bolt', 'curtain', 'wobble'],                // Haunted Night
 ];
 function pickWeighted(list) {
   let r = Math.random() * list.reduce((a, f) => a + f[2], 0);
@@ -675,7 +691,9 @@ function pickWeighted(list) {
   return list[0][0];
 }
 function spawnFaller(diff) {
-  const avail = FALLERS.filter(f => elapsed >= f[1] * D().unlock);
+  const stage = DODGE_STAGES[zone % DODGE_STAGES.length];
+  let avail = FALLERS.filter(f => stage.includes(f[0]) && elapsed >= f[1] * D().unlock);
+  if (!avail.length) avail = [FALLERS[0]];   // safety net: a plain rock
   let pick = pickWeighted(avail);
   if (pick === lastKind) pick = pickWeighted(avail);   // one re-roll to cut repeats
   lastKind = pick;
@@ -701,6 +719,43 @@ function spawnFaller(diff) {
       break; }
     case 'bouncer':   // hops along the ground a few times, then pops
       obs.push({ type:'bouncer', x: rnd(20, W - 34), y: -14, w: 14, h: 14, vy: 90, g: 380, vx: side() * rnd(25, 55), bounces: 3 }); break;
+    // ----- Themed hazards (the sprites are shared with Run mode where they exist) -----
+    case 'cactus':    // Desert: a cactus plummets
+      obs.push({ type:'cactus', w: 14, h: 22, x: rnd(0, W - 14), y: -22, vy: 80 + diff*110 }); break;
+    case 'tumble':    // Desert: a tumbleweed that bounces around like the purple ball
+      obs.push({ type:'tumbleweed', w: 14, h: 14, x: rnd(20, W - 34), y: -14, vy: 90, g: 380, vx: side() * rnd(25, 55), bounces: 3 }); break;
+    case 'icicle':    // Frozen: a fast icicle with a short warning
+      obs.push({ type:'icicle', down: true, w: 8, h: 24, x: rnd(4, W - 12), y: -24, vy: 230 + diff*110, warn: 0.5 * D().warn }); break;
+    case 'snowman':   // Frozen: a snowman drops in
+      obs.push({ type:'snowman', w: 16, h: 24, x: rnd(0, W - 16), y: -24, vy: 60 + diff*50 }); break;
+    case 'hail': {    // Frozen: a burst of hailstones
+      const cx = rnd(30, W - 30);
+      for (let i = 0; i < 6; i++) obs.push({ type:'hailstone', w: 8, h: 8, x: cx + rnd(-45, 45), y: -8 - rnd(0, 70), vy: 190 + diff*80 });
+      break; }
+    case 'fireball': {   // Lava: a fireball on a diagonal
+      const d = side();
+      obs.push({ type:'fireball', w: 12, h: 12, x: d > 0 ? rnd(-30, W * 0.55) : rnd(W * 0.45, W + 30), y: -12, vx: d * rnd(55, 95), vy: 130 + diff*100 }); break; }
+    case 'meteor':    // Lava: a big meteor with a flaming tail
+      obs.push({ type:'meteor', w: 14, h: 14, x: rnd(10, W - 24), y: -30, vy: 180 + diff*70 }); break;
+    case 'coconut':   // Jungle: a bouncing coconut
+      obs.push({ type:'coconut', w: 12, h: 12, x: rnd(20, W - 32), y: -12, vy: 100, g: 380, vx: side() * rnd(20, 45), bounces: 3 }); break;
+    case 'crate': { const s = ri(14, 22);   // Jungle and Space: a falling crate
+      obs.push({ type:'crate', w: s, h: s, x: rnd(0, W - s), y: -s, vy: 80 + diff*90 }); break; }
+    case 'jelly': { const bx = rnd(30, W - 30);   // Deep Sea: a jellyfish drifting down
+      obs.push({ type:'jelly', w: 14, h: 14, baseX: bx, x: bx, y: -14, vy: 45 + diff*35, sway: rnd(18, 40), swayRate: rnd(1.8, 2.6), swayT: rnd(0, 6) }); break; }
+    case 'anchor':    // Deep Sea: a heavy anchor with a warning
+      obs.push({ type:'anchor', w: 16, h: 22, x: rnd(6, W - 24), y: -22, vy: 200 + diff*100, warn: 0.55 * D().warn }); break;
+    case 'saucer': {  // Space: a UFO on a diagonal
+      const d = side();
+      obs.push({ type:'saucer', w: 20, h: 10, x: d > 0 ? rnd(-30, W * 0.5) : rnd(W * 0.5, W + 10), y: -10, vx: d * rnd(40, 75), vy: 70 + diff*60 }); break; }
+    case 'ghost': { const bx = rnd(30, W - 30);   // Haunted: a ghost wafting down
+      obs.push({ type:'ghost', w: 14, h: 16, baseX: bx, x: bx, y: -16, vy: 40 + diff*30, sway: rnd(24, 46), swayRate: rnd(1.5, 2.2), swayT: rnd(0, 6) }); break; }
+    case 'tomb':      // Haunted: a tombstone
+      obs.push({ type:'tomb', w: 14, h: 24, x: rnd(0, W - 14), y: -24, vy: 100 + diff*60 }); break;
+    case 'bat': { const bx = rnd(30, W - 30);   // Haunted: a bat swooping side to side
+      obs.push({ type:'bat', w: 14, h: 10, baseX: bx, x: bx, y: -10, vy: 110 + diff*80, sway: rnd(26, 50), swayRate: rnd(4, 6), swayT: rnd(0, 6) }); break; }
+    case 'pumpkin':   // Haunted: a bouncing pumpkin
+      obs.push({ type:'pumpkin', w: 14, h: 14, x: rnd(20, W - 34), y: -14, vy: 100, g: 380, vx: side() * rnd(25, 55), bounces: 3 }); break;
     case 'anvil':     // fast and heavy, with a warning mark first
       obs.push({ type:'anvil', x: rnd(6, W - 28), y: -16, w: 22, h: 14, vy: 210 + diff*100, warn: 0.55 * D().warn }); break;
   }
@@ -943,6 +998,9 @@ function update(dt) {
     if (dir) { P.dir = dir; P.walk += dt * 12; }
     P.x = Math.max(0, Math.min(W - P.size, P.x + dir * P.c.speed * dt));
     jumpInput(dt); gravity(dt);
+    zoneBanner -= dt;
+    const stg = Math.floor(elapsed / 30);   // a new themed stage every 30 seconds
+    if (stg > zone) { zone = stg; zoneBanner = 2.2; score += 100; pop(W/2, 100, 'BONUS +100', '#ffd54f'); sfx.zone(); }
   }
   if (P.inv > 0) P.inv -= dt;
   shake = Math.max(0, shake - dt * 20);
@@ -1124,12 +1182,12 @@ function drawScenery(zi, off) {
 }
 
 function drawBackground() {
-  const zi = mode === 'run' ? zone % ZONES.length : 0, Z = ZONES[zi];
+  const zi = zone % ZONES.length, Z = ZONES[zi];
   const g = ctx.createLinearGradient(0, 0, 0, GROUND);
   g.addColorStop(0, Z.sky[0]); g.addColorStop(1, Z.sky[1]);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, GROUND);
   stars.forEach(s => rect(s.x, s.y, s.z, s.z, s.z === 2 ? '#fff' : '#8888bb'));
-  if (mode === 'run') drawScenery(zi, dist * 0.3);
+  drawScenery(zi, mode === 'run' ? dist * 0.3 : 0);   // Dodge's scenery stands still because the ground doesn't scroll
   rect(0, GROUND, W, H - GROUND, Z.ground[0]);
   rect(0, GROUND, W, 3, Z.ground[1]);
   const off = mode === 'run' ? dist : 0;
@@ -1234,6 +1292,32 @@ function drawObstacle(o) {
     rect(x + 2, y, 2, 4, '#7cb342'); rect(x + 5, y - 1, 2, 5, '#7cb342'); rect(x + 8, y, 2, 4, '#7cb342'); rect(x + 1, y + 5, 2, 3, '#7cb342');   // fingers and thumb
     return;
   }
+  // ----- Dodge-only themed hazards -----
+  if (o.type === 'hailstone') {
+    rect(x + 2, y, 4, 8, '#e1f5fe'); rect(x, y + 2, 8, 4, '#e1f5fe'); rect(x + 2, y + 2, 2, 2, '#fff');
+    return;
+  }
+  if (o.type === 'coconut') {
+    rect(x + 3, y, 6, 12, '#6d4c2f'); rect(x, y + 3, 12, 6, '#6d4c2f'); rect(x + 2, y + 2, 8, 8, '#6d4c2f'); rect(x + 4, y + 1, 3, 2, '#a1887f');
+    rect(x + 3, y + 4, 2, 2, '#2b1b0e'); rect(x + 7, y + 4, 2, 2, '#2b1b0e'); rect(x + 5, y + 7, 2, 2, '#2b1b0e');   // three "eyes" on the shell
+    return;
+  }
+  if (o.type === 'anchor') {
+    rect(x + 7, y, 2, 18, '#90a4ae'); rect(x + 4, y + 4, 8, 2, '#90a4ae');
+    rect(x + 1, y + 14, 3, 4, '#90a4ae'); rect(x + 12, y + 14, 3, 4, '#90a4ae'); rect(x + 3, y + 18, 10, 2, '#90a4ae'); rect(x + 6, y - 1, 4, 2, '#cfd8dc');
+    return;
+  }
+  if (o.type === 'bat') {
+    const up = Math.floor(t * 14) % 2;
+    rect(x + 5, y + 2, 4, 6, '#4a148c'); rect(x + 5, y + 3, 1, 1, '#ff5252'); rect(x + 8, y + 3, 1, 1, '#ff5252');
+    if (up) { rect(x, y, 5, 4, '#6a1b9a'); rect(x + 9, y, 5, 4, '#6a1b9a'); } else { rect(x, y + 4, 5, 4, '#6a1b9a'); rect(x + 9, y + 4, 5, 4, '#6a1b9a'); }   // flapping wings
+    return;
+  }
+  if (o.type === 'pumpkin') {
+    rect(x + 3, y + 1, 8, 12, '#ef6c00'); rect(x, y + 3, 14, 9, '#ef6c00'); rect(x + 6, y - 1, 2, 3, '#33691e');
+    rect(x + 3, y + 5, 2, 2, '#3e2723'); rect(x + 9, y + 5, 2, 2, '#3e2723'); rect(x + 4, y + 9, 6, 1, '#3e2723');
+    return;
+  }
   if (o.type === 'boulder') {
     rect(x + 4, y, o.w - 8, o.h, '#757580'); rect(x, y + 4, o.w, o.h - 8, '#757580'); rect(x + 2, y + 2, o.w - 4, o.h - 4, '#757580');
     rect(x + 5, y + 5, Math.floor(o.w / 3), Math.floor(o.h / 4), '#a0a0ab');
@@ -1283,7 +1367,7 @@ function drawObstacle(o) {
   }
   if (o.type === 'icicle') {   // ice spike rising from the ground
     for (let r = 0; r < o.h; r += 2) {
-      const w = Math.max(2, Math.round(o.w * (r / o.h)));
+      const w = Math.max(2, Math.round(o.w * (o.down ? 1 - r / o.h : r / o.h)));   // o.down = hanging point-down, for falling icicles
       rect(x + Math.floor((o.w - w) / 2), y + r, w, 2, r < 8 ? '#e1f5fe' : '#81d4fa');
     }
     rect(x + Math.floor(o.w / 2) - 1, y + 6, 1, Math.max(2, o.h - 10), '#fff');
@@ -1456,7 +1540,7 @@ function drawPlay() {
   if (mode === 'run' && highHint > 0) text('PURPLE BIRD! SLIDE UNDER IT (↓ / S)', W/2, 62, 8, '#9fa8da', 'center');
   if (mode === 'run' && birdHint > 0) text('BIRDS! LAND ON TOP TO STOMP', W/2, 52, 8, '#ff8a80', 'center');
   drawIntro();
-  if (mode === 'run' && zoneBanner > 0) text('ZONE ' + (zone + 1) + ': ' + ZONES[zone % ZONES.length].name, W/2, 76, 12, '#fff', 'center');
+  if (zoneBanner > 0) text((mode === 'run' ? 'ZONE ' : 'STAGE ') + (zone + 1) + ': ' + ZONES[zone % ZONES.length].name, W/2, 76, 12, '#fff', 'center');
 }
 
 // A chunky 5x7 pixel font (just the letters the animations need), drawn from squares.
@@ -1545,7 +1629,7 @@ function drawHomeTitle() {
 
 const BTN = i => ({ x: 20 + i * 160, y: 82, w: 140, h: 104 });
 const HOME_INFO = [
-  { name: 'DODGE', lines: ['MOVE + DOUBLE JUMP', 'DODGE FALLING STUFF'] },
+  { name: 'DODGE', lines: ['MOVE + DOUBLE JUMP', 'DODGE 8 THEMED STAGES'] },
   { name: 'RUN',   lines: ['AUTO-RUN: DOUBLE JUMP + SLIDE', 'STOMP BIRDS, GRAB POWER-UPS'] },
 ];
 function drawHome() {
