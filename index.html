@@ -68,12 +68,63 @@ const MAPS = {
     "kbbbbbbk",
     "kbbbbbbk",
     "kbkbbkbk"],
+  hopper: [
+    "kk....kk",
+    "kwk..kwk",
+    "kbbbbbbk",
+    "kbbbbbbk",
+    "kbkbbkbk",
+    "kbbbbbbk",
+    ".kbbbbk.",
+    "kk.kk.kk"],
+  floaty: [
+    "..kkk...",
+    ".kbbbkk.",
+    "kbwbbwbk",
+    "kbbbbbbk",
+    "kbbkkbbk",
+    ".kbbbbk.",
+    "..kkkk..",
+    "........"],
+  magnet: [
+    "rr....rr",
+    "rr....rr",
+    "kb....bk",
+    "kbw..wbk",
+    "kbb..bbk",
+    "kbbbbbbk",
+    ".kbbbbk.",
+    "..kkkk.."],
+  phoenix: [
+    "..k..k..",
+    ".kbkkbk.",
+    "kbwbbwbk",
+    "kbbrrbbk",
+    ".kbrrbk.",
+    "kbbrrbbk",
+    ".kbbbbk.",
+    "..k..k.."],
+  lucky: [
+    "..rrrr..",
+    ".kbbbbk.",
+    "kbwbbwbk",
+    "kbbbbbbk",
+    "kbbkkbbk",
+    ".kbbbbk.",
+    ".kb..bk.",
+    "kk....kk"],
 };
+// up = the fighter's strength, down = its weakness (the Avatar Maker's body types stay plain, so custom avatars are always fair)
 const CHARS = [
-  { name:'BLIP',  map:MAPS.blip,  pal:{b:'#4fc3f7',w:'#fff',k:'#12304a'}, speed:130, hp:3, scale:3, iframes:1.0 },
-  { name:'ZIPPY', map:MAPS.zippy, pal:{b:'#ffd54f',w:'#fff',k:'#4a3a05'}, speed:200, hp:2, scale:2, iframes:0.9 },
-  { name:'TANK',  map:MAPS.tank,  pal:{b:'#81c784',w:'#fff',k:'#12381a'}, speed:95,  hp:4, scale:4, iframes:1.0 },
-  { name:'GHOST', map:MAPS.ghost, pal:{b:'#e1bee7',w:'#fff',k:'#3a1a4a'}, speed:140, hp:3, scale:3, iframes:2.2 },
+  { name:'BLIP',  map:MAPS.blip,  pal:{b:'#4fc3f7',w:'#fff',k:'#12304a'}, speed:130, hp:3, scale:3, iframes:1.0, up:'BALANCED ALL-ROUNDER', down:'NO SPECIAL TRICK' },
+  { name:'ZIPPY', map:MAPS.zippy, pal:{b:'#ffd54f',w:'#fff',k:'#4a3a05'}, speed:200, hp:2, scale:2, iframes:0.9, up:'VERY FAST AND TINY', down:'ONLY 2 HEARTS' },
+  { name:'TANK',  map:MAPS.tank,  pal:{b:'#81c784',w:'#fff',k:'#12381a'}, speed:95,  hp:4, scale:4, iframes:1.0, up:'4 HEARTS', down:'SLOW AND BIG' },
+  { name:'GHOST', map:MAPS.ghost, pal:{b:'#e1bee7',w:'#fff',k:'#3a1a4a'}, speed:140, hp:3, scale:3, iframes:2.2, up:'LONG HIT PROTECTION' },
+  { name:'HOPPER', map:MAPS.hopper, pal:{b:'#66bb6a',w:'#fff',k:'#10381a'}, speed:120, hp:2, scale:3, iframes:0.9, jumpMul:1.3, blurb:'HIGH JUMP', up:'JUMPS 30% HIGHER', down:'ONLY 2 HEARTS' },
+  { name:'FLOATY', map:MAPS.floaty, pal:{b:'#b3e5fc',w:'#fff',k:'#35506a'}, speed:125, hp:3, scale:3, iframes:0.6, glide:true, blurb:'GLIDER', up:'HOLD JUMP TO GLIDE', down:'SHORT HIT PROTECTION' },
+  { name:'MAGNET', map:MAPS.magnet, pal:{b:'#ef5350',w:'#fff',k:'#4a1010',r:'#cfd8dc'}, speed:90, hp:3, scale:3, iframes:1.0, magnet:true, blurb:'PULLS LOOT', up:'PULLS STARS AND HEARTS', down:'SLOW' },
+  { name:'PHOENIX', map:MAPS.phoenix, pal:{b:'#ff7043',w:'#fff',k:'#4a1a05',r:'#ffd54f'}, speed:130, hp:1, scale:3, iframes:1.2, revive:true, blurb:'COMES BACK', up:'REVIVES ONCE WITH 2 HEARTS', down:'STARTS WITH 1 HEART' },
+  { name:'LUCKY', map:MAPS.lucky, pal:{b:'#66bb6a',w:'#fff',k:'#14381a',r:'#ffd54f'}, speed:135, hp:2, scale:3, iframes:1.0, coinMul:1.5, blurb:'COIN BONUS', up:'EARNS 50% MORE COINS', down:'ONLY 2 HEARTS' },
 ];
 const BLURB = ['BALANCED','FAST + TINY','SLOW + TOUGH','LONG SHIELD'];
 
@@ -237,6 +288,12 @@ const THEMES = [
     arp:   [89,0,93,0,96,0,93,0, 91,0,89,0,86,0,89,0],
     bass:  [41,0,41,48,0,41,0,48, 43,0,43,50,0,43,0,50],
     drums: 'k..hk..hk..hk.sh' },
+  // Theme 15: Clockwork Tower, the thirteenth stage. Ticking and mechanical: a staccato minor arpeggio over a clockwork bass. 16 steps.
+  { name: 'Clockwork Tower', bpm: 138, wave: 'square', leadVol: 0.75, vol: 0.95,
+    lead:  [64,0,67,0,71,0,67,0, 64,0,68,0,71,0,68,0],
+    arp:   [76,0,0,76,0,0,79,0, 76,0,0,76,0,0,80,0],
+    bass:  [40,0,40,0,40,0,40,0, 35,0,35,0,35,0,35,0],
+    drums: 'k.h.k.h.k.h.khsh' },
 ];
 const music = { on: false, theme: -1, step: 0, next: 0, timer: null, tempoMul: 1 };   // tempoMul: boss themes speed up as the boss is hurt
 let noiseBuf = null;
@@ -338,9 +395,9 @@ function musicStart(theme, delay) {
 // The menus play theme 0 (Night Plains, the first level's music), so it carries straight on into the first stage.
 // Theme 9 is a slower, jazzier alternative that is currently unused: set MENU_THEME to 9 to bring it back.
 const MENU_THEME = 0, BOSS_THEME = 10;
-const STAGE_THEME = [0, 1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14];   // which music theme each stage plays (8 and 10 are the boss themes, 9 the unused menu theme)
+const STAGE_THEME = [0, 1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14, 15];   // which music theme each stage plays (8 and 10 are the boss themes, 9 the unused menu theme)
 function syncMusic() {
-  const menu = state === 'home' || state === 'select' || state === 'create';
+  const menu = state === 'home' || state === 'select' || state === 'create' || state === 'packs';
   // In a boss fight the boss theme takes over from the stage theme (the Overlord has its own, theme 8).
   const fighting = state === 'play' && phase === 'boss' && boss;
   const want = menu ? MENU_THEME : state === 'play' ? (arena ? 8 : fighting ? BOSS_THEME : STAGE_THEME[zone % NZONES]) : -1;
@@ -391,6 +448,79 @@ function goSelect() { mode = MODES[homeSel]; state = 'select'; sfx.pick(); }
 
 let P, obs, parts, spawnT, score, elapsed, shake, flash;
 
+// ---------- Coins, packs and skins ----------
+// You earn coins at the end of every run, spend them on packs, and each pack holds one skin (a colour scheme for the
+// built-in fighters). The fighters' own looks count as Common skins, so packs hold Uncommon and better. Everything is kept only in this browser. Odds are shown on the pack screen.
+const RARITIES = [
+  { name: 'COMMON',    color: '#b0bec5', weight: 0,  dup: 0 },     // every fighter's own look: always yours, never in a pack
+  { name: 'UNCOMMON',  color: '#66bb6a', weight: 60, dup: 10 },
+  { name: 'RARE',      color: '#42a5f5', weight: 26, dup: 20 },
+  { name: 'LEGENDARY', color: '#ffca28', weight: 10, dup: 50 },
+  { name: 'PRISMATIC', color: '#ff4081', weight: 4,  dup: 120 },
+];
+// [name, rarity, body, outline, eyes, rainbow settings]. Legendary skins leave a sparkle trail; prismatic ones cycle through every colour.
+const SKINS = [
+  ['CORAL', 1, '#ff7e67', '#5a1608', '#fff3e0'], ['TEAL', 1, '#26a69a', '#00332e', '#e0f7fa'], ['SUNSET', 1, '#ff8a50', '#4a1505', '#fff59d'],
+  ['LIME', 1, '#c6ff00', '#2b3d00', '#1b5e20'], ['INDIGO', 1, '#5c6bc0', '#101645', '#e8eaf6'], ['CHOCO', 1, '#8d6e63', '#2b1b14', '#ffe0b2'],
+  ['LAVA', 2, '#ff5722', '#210800', '#ffeb3b'], ['FROST', 2, '#e1f5fe', '#0d47a1', '#1565c0'], ['TOXIC', 2, '#76ff03', '#1a3300', '#ffffff'],
+  ['SHADOW', 2, '#37474f', '#000000', '#ff1744'], ['ROYAL', 2, '#7e57c2', '#1a0a40', '#ffd54f'],
+  ['GOLD', 3, '#ffd54f', '#6d4c00', '#ffffff'], ['NEON', 3, '#ff4081', '#12002e', '#00e5ff'], ['COSMIC', 3, '#3949ab', '#0a0a2a', '#e1bee7'], ['EMBER', 3, '#ff6d00', '#1a0500', '#fff59d'],
+  ['RAINBOW', 4, null, null, null, { hue: 0, sat: 90, lit: 60 }], ['PRISM', 4, null, null, null, { hue: 120, sat: 100, lit: 50 }], ['HOLO', 4, null, null, null, { hue: 240, sat: 75, lit: 78 }],
+].map(([name, r, b, k, w, rb]) => ({ id: name, name, r, b, k, w, rb }));
+const SKIN_BY_ID = Object.create(null);
+SKINS.forEach(sk => { SKIN_BY_ID[sk.id] = sk; });
+const PACK_COST = 50, START_COINS = 50, LOOT_KEY = 'retroDodgeLoot';
+let loot = { coins: START_COINS, owned: Object.create(null), equip: null };
+try {
+  const raw = JSON.parse(localStorage.getItem(LOOT_KEY) || 'null');
+  if (raw && typeof raw === 'object') {
+    if (Number.isFinite(raw.coins)) loot.coins = Math.max(0, Math.floor(raw.coins));
+    if (raw.owned && typeof raw.owned === 'object') for (const id of Object.keys(raw.owned)) if (SKIN_BY_ID[id]) loot.owned[id] = Math.max(1, raw.owned[id] | 0);
+    if (typeof raw.equip === 'string' && loot.owned[raw.equip]) loot.equip = raw.equip;
+  }
+} catch (e) {}
+const saveLoot = () => { try { localStorage.setItem(LOOT_KEY, JSON.stringify(loot)); } catch (e) {} };
+// The colours a fighter is drawn with: its own, or the equipped skin laid over them (custom avatars never change).
+function skinPal(skin, base) {
+  const p = Object.assign({}, base);
+  if (skin.rb) { const h = Math.round((t * 90 + skin.rb.hue) % 360); p.b = 'hsl(' + h + ',' + skin.rb.sat + '%,' + skin.rb.lit + '%)'; p.k = 'hsl(' + ((h + 180) % 360) + ',55%,16%)'; p.w = '#fff'; }
+  else { p.b = skin.b; p.k = skin.k; if (skin.w) p.w = skin.w; }
+  return p;
+}
+const palOf = (c, skin = SKIN_BY_ID[loot.equip]) => (c.custom || !skin) ? c.pal : skinPal(skin, c.pal);
+const rarityColor = sk => (sk.r === 4 ? 'hsl(' + Math.round((t * 200) % 360) + ',90%,65%)' : RARITIES[sk.r].color);
+function cycleSkin(dir) {
+  const list = [null].concat(SKINS.filter(sk => loot.owned[sk.id]));
+  const i = Math.max(0, list.findIndex(sk => (sk ? sk.id : null) === loot.equip)), n = list[(i + dir + list.length) % list.length];
+  loot.equip = n ? n.id : null; saveLoot(); sfx.move();
+}
+let runPaid = 0, runBosses = 0;   // coins already paid out for this run (so ending the story and then dying in Endless only pays the difference)
+function awardCoins() {
+  const total = Math.floor((Math.floor(score) / 25 + runBosses * 15 + (finaleDone ? 50 : 0)) * (P.c.coinMul || 1));
+  const add = Math.max(0, total - runPaid);
+  runPaid += add; loot.coins += add; saveLoot();
+}
+function rollSkin() {
+  let r = Math.random() * RARITIES.reduce((a, x) => a + x.weight, 0), ri = 1;
+  for (; ri < RARITIES.length - 1; ri++) { r -= RARITIES[ri].weight; if (r <= 0) break; }
+  const pool = SKINS.filter(sk => sk.r === ri);
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+let pk = null;   // the pack being opened: { t, skin, isNew, refund, sounded }
+function goPacks() { state = 'packs'; pk = null; sfx.pick(); }
+function openPack() {
+  if (pk && pk.t < 1.6) return;                      // let the current reveal finish
+  if (loot.coins < PACK_COST) { sfx.hit(); toast('NEED ' + PACK_COST + ' COINS: PLAY TO EARN SOME'); return; }
+  loot.coins -= PACK_COST;
+  const skin = rollSkin(), isNew = !loot.owned[skin.id], refund = isNew ? 0 : RARITIES[skin.r].dup;
+  loot.owned[skin.id] = (loot.owned[skin.id] || 0) + 1; loot.coins += refund;
+  if (isNew) loot.equip = skin.id;                   // a brand-new skin is put on straight away
+  saveLoot(); pk = { t: 0, skin, isNew, refund, sounded: false }; sfx.boom();
+}
+const PACKS_BTN = { x: 246, y: 4, w: 68, h: 14 }, OPEN_BTN = { x: 80, y: 106, w: 160, h: 16 };
+const NTILES = SKINS.length + 1;   // tile 0 is the default (common) look
+const tileRect = i => ({ x: 17 + (i % 13) * 22, y: 150 + Math.floor(i / 13) * 23, w: 20, h: 20 });
+
 function startGame() {
   const c = roster[sel];
   rememberSel();
@@ -403,6 +533,7 @@ function startGame() {
   intro = INTRO_T; goT = 0;
   phase = 'stage'; stageT = 0; boss = null; bossBanner = 0; bossSeen = false;
   cut = null; arena = false; finaleDone = false;
+  runPaid = 0; runBosses = 0;
   if (mode === 'run') P.x = -P.size - 10;                    // runs in from the left
   else P.y = -P.size - 20;                                   // drops in from the top
   state = 'play'; sfx.start();
@@ -663,12 +794,18 @@ addEventListener('keydown', e => {
     else if (['arrowleft','arrowright','a','d'].includes(k)) { if (homeSel < 2) { homeSel = 1 - homeSel; mode = MODES[homeSel]; sfx.move(); } }
     else if (k === 'enter' || k === ' ') { if (homeSel === 2) goCreate(); else goSelect(); }
     else if (k === 'h') setHard(!hard);
+    else if (k === 'p') goPacks();
     else if (k === 'b') backupAvatars();
     else if (k === 'r') restoreAvatars();
   } else if (state === 'select') {
     if (k === 'arrowleft' || k === 'a') { sel = (sel + roster.length - 1) % roster.length; sfx.move(); }
     else if (k === 'arrowright' || k === 'd') { sel = (sel + 1) % roster.length; sfx.move(); }
+    else if (k === 'arrowup' || k === 'w') cycleSkin(-1);
+    else if (k === 'arrowdown' || k === 's') cycleSkin(1);
     else if (k === 'enter' || k === ' ') startGame();
+    else if (k === 'escape') { state = 'home'; sfx.pick(); }
+  } else if (state === 'packs') {
+    if (k === 'enter' || k === ' ') openPack();
     else if (k === 'escape') { state = 'home'; sfx.pick(); }
   } else if (state === 'over') {
     if ((k === 'enter' || k === ' ') && t - overAt > 0.6) startGame();
@@ -702,6 +839,7 @@ cv.addEventListener('pointerdown', e => {
   if (state === 'home') {
     if (inRect(p, DIFF_N)) { setHard(false); return; }
     if (inRect(p, DIFF_H)) { setHard(true); return; }
+    if (inRect(p, PACKS_BTN)) { goPacks(); return; }
     if (inRect(p, AV_BTN)) { homeSel = 2; goCreate(); return; }
     for (let i = 0; i < 2; i++) {
       const b = BTN(i);
@@ -720,7 +858,17 @@ cv.addEventListener('pointerdown', e => {
         return;
       }
     }
+    if (p.y >= 207 && p.y <= 221) { cycleSkin(1); return; }       // the skin line under the cards
     if (p.y > CARD.y + CARD.h) startGame();
+  } else if (state === 'packs') {
+    if (p.x < 70 && p.y < 20) { state = 'home'; sfx.pick(); return; }
+    if (inRect(p, OPEN_BTN)) { openPack(); return; }
+    for (let i = 0; i < NTILES; i++) {                           // tap a skin you own to wear it (tap the first tile for the default look)
+      if (!inRect(p, tileRect(i))) continue;
+      if (i === 0) { loot.equip = null; saveLoot(); sfx.pick(); }
+      else if (loot.owned[SKINS[i - 1].id]) { loot.equip = SKINS[i - 1].id; saveLoot(); sfx.pick(); }
+      return;
+    }
   } else if (state === 'over') {
     if (t - overAt > 0.6) {   // short pause so a late tap from the game doesn't trigger these
       if (inRect(p, OVER_HOME)) { state = 'home'; homeSel = MODES.indexOf(mode); sfx.pick(); }
@@ -789,6 +937,7 @@ const FALLERS = [
   // More hazards that several stages share
   ['bomb', 6, 1.5], ['spikelet', 8, 1.5], ['sawblade', 10, 1.5], ['arrow', 12, 1.5],
   ['thundercloud', 0, 2], ['twister', 0, 2], ['spikeballoon', 0, 1.5],
+  ['gear', 0, 2], ['piston', 0, 2], ['cuckoo', 0, 1.5],
 ];
 // Dodge stages reuse the Run zones' scenery, colors and music; a stage ends when its boss is beaten (see STAGE_LEN).
 // Each stage only drops hazards from its own list.
@@ -805,6 +954,7 @@ const DODGE_STAGES = [
   ['gumdrop', 'candycane', 'donut', 'comet', 'bolt', 'curtain', 'wobble'],         // Candy Land
   ['crystal', 'geode', 'minecart', 'boulder', 'bolt', 'curtain', 'anvil'],         // Crystal Caves
   ['thundercloud', 'twister', 'spikeballoon', 'comet', 'bolt', 'curtain', 'wobble'], // Cloud Kingdom
+  ['gear', 'piston', 'cuckoo', 'boulder', 'bolt', 'curtain', 'anvil'],              // Clockwork Tower
 ];
 function pickWeighted(list) {
   let r = Math.random() * list.reduce((a, f) => a + f[2], 0);
@@ -915,12 +1065,18 @@ function spawnFaller(diff, forceKind) {
       obs.push({ type:'twister', w: 12, h: 22, baseX: bx, x: bx, y: -22, vy: 110 + diff*70, sway: rnd(24, 44), swayRate: rnd(3.5, 5), swayT: rnd(0, 6) }); break; }
     case 'spikeballoon': { const bx = rnd(30, W - 30);   // Clouds: a spiky balloon floating down
       obs.push({ type:'spikeballoon', w: 14, h: 18, baseX: bx, x: bx, y: -18, vy: 60 + diff*40, sway: rnd(12, 26), swayRate: rnd(1.6, 2.4), swayT: rnd(0, 6) }); break; }
+    case 'gear':      // Clockwork: a bouncing cog
+      obs.push({ type:'gear', w: 14, h: 14, x: rnd(20, W - 34), y: -14, vy: 100, g: 380, vx: side() * rnd(25, 55), bounces: 3 }); break;
+    case 'piston':    // Clockwork: a piston slams down after a short warning
+      obs.push({ type:'piston', w: 12, h: 24, x: rnd(4, W - 16), y: -24, vy: 230 + diff*100, warn: 0.5 * D().warn }); break;
+    case 'cuckoo': { const bx = rnd(30, W - 30);   // Clockwork: a cuckoo flapping side to side
+      obs.push({ type:'cuckoo', w: 14, h: 12, baseX: bx, x: bx, y: -12, vy: 100 + diff*70, sway: rnd(24, 48), swayRate: rnd(4, 5.5), swayT: rnd(0, 6) }); break; }
     case 'anvil':     // fast and heavy, with a warning mark first
       obs.push({ type:'anvil', x: rnd(6, W - 28), y: -16, w: 22, h: 14, vy: 210 + diff*100, warn: 0.55 * D().warn }); break;
   }
 }
 
-const jumpV = () => 230 + (P.c.speed - 95) * 0.4;
+const jumpV = () => (230 + (P.c.speed - 95) * 0.4) * (P.c.jumpMul || 1);
 
 // Run-mode ground hazards. Each zone has its own pool; 30% of the time a classic one is used instead.
 // Everything is sized so even the slowest jumper (Tank) can clear it.
@@ -938,6 +1094,7 @@ const ZONE_HAZARDS = [
   ['gumdrop', 'candycane', 'donut', 'spikes', 'beam', 'storm'],  // Candy Land
   ['crystal', 'geode', 'minecart', 'spikes', 'beam', 'storm'],   // Crystal Caves
   ['twister', 'spikeballoon', 'thundercloud', 'spikes', 'beam', 'storm'],   // Cloud Kingdom
+  ['gear', 'piston', 'cuckoo', 'spikes', 'beam', 'storm'],                  // Clockwork Tower
 ];
 // More obstacles, shared across stages (Dodge's row of falling spikes is Run's pop-up spikes)
 [[0, 'sawblade', 'arrow'], [1, 'bomb', 'spikelet'], [2, 'arrow'], [3, 'sawblade', 'spikelet'], [4, 'bomb', 'arrow'], [5, 'arrow'],
@@ -1005,6 +1162,13 @@ function makeHazard(kind) {
       return { type:'arrow', dir: -1, w: 20, h: 5, y: bottom - 5, fast: 90 };
     }
     case 'popspikes':  return { type:'popspikes', w: 18, h: 0, maxH: 14, pop: 1.4, age: rnd(0, 1.4) };   // spikes that pop up and sink back
+    // ----- Clockwork Tower -----
+    case 'gear':       return { type:'gear', w: 14, h: 14, fast: 55 };                                          // rolls in fast
+    case 'piston':     return { type:'piston', w: 12, h: 0, maxH: 24, pop: 1.8, age: rnd(0, 1.8) };             // slams up out of the floor and sinks back
+    case 'cuckoo': {   // flaps in at head height
+      const bottom = GROUND - P.size - 4 - rnd(0, Math.pow(jumpV(), 2) / 1400 * 0.4);
+      return { type:'cuckoo', w: 14, h: 12, y: bottom - 12, y0: bottom - 12, bob: 6, bobRate: 5, bobT: rnd(0, 6), fast: 30 };
+    }
     // ----- Cloud Kingdom -----
     case 'twister':      return { type:'twister', w: 12, h: 24, fast: 45, swayAmp: 6, swayRate: 6, swayT: rnd(0, 6) };    // a whirling column that wobbles as it rushes in
     case 'spikeballoon': {   // floats at head height, bobbing gently
@@ -1116,7 +1280,9 @@ function jumpInput(dt) {
 function gravity(dt) {
   const held = keys[' '] || keys['arrowup'] || keys['w'] || touchHeld;
   if (!held && !P.bounce && P.vy < -110) P.vy = -110;   // release early = short hop
-  P.vy += 700 * dt; P.y += P.vy * dt;
+  P.vy += 700 * dt;
+  if (P.c.glide && held && P.vy > 55 && !(mode === 'run' && P.vy >= 380)) P.vy = 55;   // FLOATY: hold jump to float down gently
+  P.y += P.vy * dt;
   const floorY = GROUND - P.size;
   if (P.y >= floorY) { P.y = floorY; P.vy = 0; }
 }
@@ -1181,10 +1347,10 @@ function isLive(o) {
 }
 
 // ---------- Bosses ----------
-// Every stage ends with a boss. All twelve share one body shape with their own colors, headgear and attacks.
+// Every stage ends with a boss. All thirteen share one body shape with their own colors, headgear and attacks.
 // Stomp its head to hurt it (see startBoss for hit points). Dodge: it shoots, then dives and sits dazed on the ground.
 // Run: it shoots, then charges at you along the ground. Either way, land on top of it to deal damage.
-// After the twelfth boss, a story cutscene leads into the final boss, THE OVERLORD (bigger, three phases).
+// After the thirteenth boss, a story cutscene leads into the final boss, THE OVERLORD (bigger, three phases).
 const BOSS_BASE = [
   '..........',
   '.kbbbbbbk.',
@@ -1210,6 +1376,7 @@ const BOSSES = [   // acc = the top row (horns, ears, crown...); row6 = optional
   { name: 'GINGER KING',   acc: '.a.aaaa.a.', row6: 'aabbbbbbaa', pal: { b: '#a1662f', k: '#3e2723', e: '#ffffff', m: '#f8bbd0', a: '#ff4081' } },
   { name: 'GEM WYRM',      acc: 'a.a.aa.a.a', row6: 'aabbbbbbaa', pal: { b: '#26a69a', k: '#004d40', e: '#ffeb3b', m: '#e040fb', a: '#b388ff' } },
   { name: 'STORM ROC',     acc: '..a.aa.a..', row6: 'aabbbbbbaa', pal: { b: '#90caf9', k: '#1a237e', e: '#ffee58', m: '#ffee58', a: '#ffd54f' } },
+  { name: 'CLOCK TITAN',   acc: 'aa......aa', row6: 'aabbbbbbaa', pal: { b: '#b08d57', k: '#3e2c10', e: '#ff7043', m: '#4e342e', a: '#ffd54f' } },
 ];
 BOSSES.forEach(d => { d.map = BOSS_BASE.slice(); d.map[0] = d.acc; if (d.row6) d.map[6] = d.row6; });
 // The final boss: purple, crowned, glaring red eyes and a wide grin. It is drawn at 40px instead of 30px.
@@ -1222,9 +1389,9 @@ const WHITE_PAL = { b: '#fff', k: '#fff', e: '#fff', m: '#fff', a: '#fff' };
 const STAGE_LEN = { dodge: 50, run: 40 };   // seconds of regular play in a stage before its boss arrives
 // What each boss throws, by stage (Dodge sends these falling; Run sends them along the ground)
 const BOSS_SHOTS_DODGE = [['rock', 'comet', 'boulder'], ['cactus', 'tumble', 'rock'], ['icicle', 'snowman'], ['fireball', 'meteor'],
-                          ['coconut', 'crate'], ['jelly', 'anchor'], ['saucer', 'comet'], ['ghost', 'bat', 'pumpkin'], ['drone', 'hovercar', 'barrier'], ['gumdrop', 'candycane', 'donut'], ['crystal', 'geode', 'minecart'], ['thundercloud', 'twister', 'spikeballoon']];
+                          ['coconut', 'crate'], ['jelly', 'anchor'], ['saucer', 'comet'], ['ghost', 'bat', 'pumpkin'], ['drone', 'hovercar', 'barrier'], ['gumdrop', 'candycane', 'donut'], ['crystal', 'geode', 'minecart'], ['thundercloud', 'twister', 'spikeballoon'], ['gear', 'piston', 'cuckoo']];
 const BOSS_SHOTS_RUN = [['cactus', 'crate', 'spikes', 'log'], ['tumbleweed', 'cactus', 'log'], ['icicle', 'snowman', 'iceblock'], ['fireball', 'flames', 'crate'],
-                        ['snake', 'log', 'crate'], ['jelly', 'crab', 'coral'], ['saucer', 'crate', 'spikes'], ['tomb', 'ghost', 'spikes'], ['hovercar', 'barrier', 'spikes'], ['gumdrop', 'candycane', 'donut'], ['crystal', 'geode', 'minecart'], ['twister', 'spikeballoon', 'thundercloud']];
+                        ['snake', 'log', 'crate'], ['jelly', 'crab', 'coral'], ['saucer', 'crate', 'spikes'], ['tomb', 'ghost', 'spikes'], ['hovercar', 'barrier', 'spikes'], ['gumdrop', 'candycane', 'donut'], ['crystal', 'geode', 'minecart'], ['twister', 'spikeballoon', 'thundercloud'], ['gear', 'piston', 'cuckoo']];
 // The Overlord throws everything the guardians did
 const ALL_SHOTS_DODGE = [...new Set(BOSS_SHOTS_DODGE.flat())], ALL_SHOTS_RUN = [...new Set(BOSS_SHOTS_RUN.flat())];
 
@@ -1322,11 +1489,12 @@ function bossHit(b) {
 }
 function bossDefeated() {
   const b = boss, wasFinal = b.final;
+  runBosses++;
   score += wasFinal ? 1000 : 300; pop(W / 2, 104, wasFinal ? 'FINAL BOSS DOWN +1000' : 'BOSS DOWN +300', '#ffd54f'); sfx.zone();
   boss = null;
   if (wasFinal) { obs = []; finaleDone = true; arena = false; startCutscene('post'); return; }   // the ending
   obs.push(mode === 'run' ? { type:'heart', x: W + 10, y: GROUND - 30, w: 12, h: 12 } : { type:'heart', x: W / 2 - 6, y: -12, w: 12, h: 12, vy: 70 });   // a heart for winning
-  if (!finaleDone && zone % BOSSES.length === BOSSES.length - 1) { startCutscene('pre'); return; }   // all twelve guardians are down: the story moves on
+  if (!finaleDone && zone % BOSSES.length === BOSSES.length - 1) { startCutscene('pre'); return; }   // all thirteen guardians are down: the story moves on
   phase = 'stage'; stageT = 0; spawnT = 2.0;
   zone++; zoneBanner = 2.4; score += 100;           // on to the next themed stage
 }
@@ -1460,7 +1628,7 @@ function drawBoss() {
 // ENTER / SPACE / a tap advances the text (the first press finishes the line); ESC or SKIP jumps to the end of the scene.
 const CUT_LINES = {
   pre: [
-    { who: '', text: 'THE TWELVE GUARDIANS HAVE FALLEN...' },
+    { who: '', text: 'THE THIRTEEN GUARDIANS HAVE FALLEN...' },
     { who: 'OVERLORD', text: 'WELL DONE, TINY HERO.' },
     { who: 'OVERLORD', text: 'BUT IT WAS I WHO SENT THEM.' },
     { who: 'HERO', text: "THEN I'LL STOP YOU TOO!" },
@@ -1504,13 +1672,13 @@ function drawCutscene() {
   if (post) { ctx.globalAlpha = Math.min(1, (i + 1) / lines.length) * 0.55; rect(0, 0, W, CUT_GROUND, '#ff8a50'); ctx.globalAlpha = 1; }
   stars.forEach(s => { if (s.y < CUT_GROUND - 6) rect(s.x, s.y, s.z, s.z, s.z === 2 ? '#fff' : '#8888bb'); });
   rect(0, CUT_GROUND, W, 24, post ? '#3a2a4a' : '#1a0f26'); rect(0, CUT_GROUND, W, 3, post ? '#6a4a8a' : '#3a1f4a');
-  if (!post) {                                           // the twelve guardians you beat, lined up along the top
+  if (!post) {                                           // the thirteen guardians you beat, lined up along the top
     ctx.globalAlpha = i === 0 ? 1 : 0.35;
-    for (let n = 0; n < BOSSES.length; n++) drawSpriteN(BOSSES[n].map, BOSSES[n].pal, 12 + n * 25, 20, 1);
+    for (let n = 0; n < BOSSES.length; n++) drawSpriteN(BOSSES[n].map, BOSSES[n].pal, 12 + n * 23, 20, 1);
     ctx.globalAlpha = 1;
   }
   const hop = post && i >= 1 ? Math.abs(Math.sin(cut.t * 5)) * 8 : 0;   // the hero does a victory hop afterwards
-  drawSprite(P.c.map, P.c.pal, 36, Math.round(CUT_GROUND - 32 - hop), 4);
+  drawSprite(P.c.map, palOf(P.c), 36, Math.round(CUT_GROUND - 32 - hop), 4);
   // the Overlord, 60px tall
   const ox = 200;
   let oy = CUT_GROUND - 60, alpha = 1;
@@ -1551,7 +1719,7 @@ function startWin() {
   state = 'win'; winT = 0;
   confetti = Array.from({ length: 70 }, () => ({ x: rnd(0, W), y: rnd(-H, 0), vy: rnd(25, 65), s: Math.random() < 0.5 ? 2 : 3,
     c: ['#ffd54f', '#ff5252', '#4fc3f7', '#a7f070', '#e1bee7'][Math.floor(Math.random() * 5)] }));
-  saveBest(); markCleared(); sfx.zone();
+  saveBest(); markCleared(); awardCoins(); sfx.zone();
 }
 function updateWin(dt) {
   winT += dt;
@@ -1565,9 +1733,10 @@ function drawWin() {
   confetti.forEach(c => rect(c.x, c.y, c.s, c.s, c.c));
   text('YOU WIN!', W / 2, 16, 28, '#ffd54f', 'center');
   text('THE OVERLORD IS DEFEATED!', W / 2, 54, 9, '#fff', 'center');
-  drawSprite(P.c.map, P.c.pal, W / 2 - 16, Math.round(74 - Math.abs(Math.sin(winT * 4)) * 8), 4);   // the hero hops
+  drawSprite(P.c.map, palOf(P.c), W / 2 - 16, Math.round(74 - Math.abs(Math.sin(winT * 4)) * 8), 4);   // the hero hops
   text('SCORE ' + Math.floor(score), W / 2, 112, 11, '#fff', 'center');
-  text('BEST ' + best[bk(mode)] + (hard ? '  (HARD)' : ''), W / 2, 128, 8, '#ffd54f', 'center');
+  text('BEST ' + best[bk(mode)] + (hard ? '  (HARD)' : ''), W / 2, 125, 8, '#ffd54f', 'center');
+  text('+' + runPaid + ' COINS', W / 2, 136, 7, '#ffd54f', 'center');
   uiButton(WIN_END, 'KEEP PLAYING (ENDLESS)', true, '#ffd54f', 8);
   rect(WIN_HOME.x, WIN_HOME.y, WIN_HOME.w, WIN_HOME.h, '#6b6b76'); rect(WIN_HOME.x, WIN_HOME.y, WIN_HOME.w, 2, '#8d8d98'); rect(WIN_HOME.x, WIN_HOME.y + WIN_HOME.h - 2, WIN_HOME.w, 2, '#4e4e58');
   text('HOME (H)', WIN_HOME.x + WIN_HOME.w / 2, WIN_HOME.y + 5, 8, '#f0f0f4', 'center');
@@ -1597,9 +1766,14 @@ function hurtPlayer(src) {
   P.hp--; P.inv = P.c.iframes * D().iframes; shake = 6; flash = 1; sfx.hit();
   burst(P.x + P.size/2, P.y + P.size/2, P.c.color || P.c.pal.b, 16);
   if (src) src.dead = true;
+  if (P.hp <= 0 && P.c.revive && !P.revived) {      // PHOENIX rises from the ashes once per run
+    P.revived = true; P.hp = 2; P.inv = 2.5; flash = 0; sfx.zone();
+    burst(P.x + P.size/2, P.y + P.size/2, '#ffd54f', 26); pop(P.x + P.size/2, P.y - 10, 'REBORN!', '#ffd54f');
+    return;
+  }
   if (P.hp <= 0) {
     state = 'over'; sfx.over(); overAt = t; touchHeld = false;
-    saveBest();
+    saveBest(); awardCoins();
   }
 }
 function playerBox() {
@@ -1617,6 +1791,13 @@ function update(dt) {
   stars.forEach(s => { s.x -= s.z * starSpeed * dt; if (s.x < 0) s.x += W; });
   if (state === 'cutscene') { updateCutscene(dt); return; }
   if (state === 'win') { updateWin(dt); return; }
+  if (state === 'packs') {                           // the pack shakes, flashes, then shows what was inside
+    if (pk) {
+      pk.t += dt;
+      if (!pk.sounded && pk.t >= 1.3) { pk.sounded = true; const r = pk.skin.r; if (r >= 3) { sfx.bossIntro(); sfx.zone(); } else if (r === 2) sfx.zone(); else sfx.heart(); }
+    }
+    return;
+  }
   if (state !== 'play') return;
   if (intro > 0) { updateIntro(dt); return; }
 
@@ -1647,8 +1828,16 @@ function update(dt) {
   } else if (boss) updateBoss(dt);                    // during a boss fight only the boss sends hazards
 
   const hb = playerBox();
+  if (P.hp > 0 && Math.random() < dt * 22) {         // legendary and prismatic skins leave a sparkle trail
+    const sk = P.c.custom ? null : SKIN_BY_ID[loot.equip];
+    if (sk && sk.r >= 3) parts.push({ x: P.x + rnd(0, P.size), y: P.y + rnd(0, P.size), vx: rnd(-20, 20), vy: rnd(-40, -8), life: rnd(0.3, 0.6), color: sk.rb ? 'hsl(' + Math.round(rnd(0, 360)) + ',90%,65%)' : (Math.random() < 0.5 ? '#fff' : sk.b) });
+  }
   for (const o of obs) {
     if (mode === 'run') o.x -= (scrollSpeed + (o.fast || 0)) * dt;
+    if (P.c.magnet && (o.type === 'star' || o.type === 'heart' || o.type === 'orb')) {   // MAGNET pulls loot in
+      const dx = P.x + P.size / 2 - (o.x + o.w / 2), dy = P.y + P.size / 2 - (o.y + o.h / 2), d = Math.hypot(dx, dy);
+      if (d > 2 && d < 75) { const k = (1 - d / 75) * 190 * dt; o.x += dx / d * k; o.y += dy / d * k; }
+    }
     if (o.warn > 0) {
       const before = o.warn; o.warn -= dt;
       if (Math.floor(before*10) !== Math.floor(o.warn*10)) sfx.warn();
@@ -1756,7 +1945,7 @@ function text(str, x, y, size=8, color='#fff', align='left', shadow=true) {
 function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); }
 
 // Each stage / zone has its own scenery, colors and music; the next one begins when its boss is beaten.
-const NZONES = 12;   // the normal themed zones; ZONES has one more entry, the final arena
+const NZONES = 13;   // the normal themed zones; ZONES has one more entry, the final arena
 const ZONES = [
   { name: 'NIGHT PLAINS',  sky: ['#0b0b2e', '#3a1c5e'], ground: ['#2e7d32', '#66bb6a', '#1b5e20'], sil: '#2a1550' },
   { name: 'DESERT SUNSET', sky: ['#3a1050', '#ff8a50'], ground: ['#a1662f', '#d9a066', '#6d4421'], sil: '#6b2a45' },
@@ -1770,7 +1959,8 @@ const ZONES = [
   { name: 'CANDY LAND',    sky: ['#ff80ab', '#fff3e0'], ground: ['#6d4330', '#f48fb1', '#4a2c1e'], sil: '#f06292' },
   { name: 'CRYSTAL CAVES', sky: ['#0a0a1f', '#2e2a5c'], ground: ['#3b3358', '#6a5fa0', '#241f3d'], sil: '#1a1840' },
   { name: 'CLOUD KINGDOM', sky: ['#4fc3f7', '#e1f5fe'], ground: ['#cfd8dc', '#ffffff', '#90a4ae'], sil: '#b3e5fc' },
-  { name: 'FINAL BATTLE',  sky: ['#0a0010', '#4a0a2a'], ground: ['#2a1030', '#5a2060', '#150818'], sil: '#1a0a20' },   // the Overlord's arena (index 12)
+  { name: 'CLOCKWORK TOWER', sky: ['#2b1b0e', '#a8672f'], ground: ['#6d4c2f', '#b08d57', '#3e2c10'], sil: '#3e2410' },
+  { name: 'FINAL BATTLE',  sky: ['#0a0010', '#4a0a2a'], ground: ['#2a1030', '#5a2060', '#150818'], sil: '#1a0a20' },   // the Overlord's arena (index 13)
 ];
 
 // Background scenery for each zone, drawn as silhouettes that scroll slower than the ground (parallax).
@@ -1807,7 +1997,10 @@ function drawScenery(zi, off) {
                 rect(cx + 6, GROUND - h * 0.7 + 2, 2, 3, Math.floor(t * 2 + n) % 2 ? '#80deea' : '#b388ff'); break; }
       case 11: { const cy = GROUND - 30 - hs * 40, sw = Math.round(Math.sin(t * 0.6 + n) * 4);                        // drifting puffy clouds
                 disc(cx + sw, cy, 10, c); disc(cx + 12 + sw, cy + 3, 8, c); disc(cx - 11 + sw, cy + 4, 7, c); rect(cx - 16 + sw, cy + 6, 36, 4, c); break; }
-      case 12: { const h = 50 + hs * 30; pyramid(cx, GROUND, 26, h, c); if (Math.floor(t * 3 + n) % 2) rect(cx - 1, GROUND - h - 2, 2, 2, '#ff1744'); break; }   // dark spires with red lights
+      case 12: { const r = 11 + Math.floor(hs * 8), cy = GROUND - 34 - hs * 26, spin = Math.floor(t * 2 + n) % 2;          // big turning gears
+                rect(cx - 1, cy, 2, GROUND - cy, c); disc(cx, cy, r, c); disc(cx, cy, 3, '#a8672f');
+                for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4 + spin * Math.PI / 8; rect(cx + Math.round(Math.cos(a) * (r + 2)) - 1, cy + Math.round(Math.sin(a) * (r + 2)) - 1, 3, 3, c); } break; }
+      case 13: { const h = 50 + hs * 30; pyramid(cx, GROUND, 26, h, c); if (Math.floor(t * 3 + n) % 2) rect(cx - 1, GROUND - h - 2, 2, 2, '#ff1744'); break; }   // dark spires with red lights
       case 7: rect(cx - 2, GROUND - 34, 4, 34, c); rect(cx - 12, GROUND - 28, 12, 3, c); rect(cx + 2, GROUND - 22, 10, 3, c);
               rect(cx - 12, GROUND - 32, 3, 6, c); rect(cx + 8, GROUND - 26, 3, 6, c); rect(x + 44, GROUND - 12, 10, 12, c); break;   // dead trees and graves
     }
@@ -1904,6 +2097,26 @@ function drawObstacle(o) {
   }
   if (o.type === 'popspikes') {
     for (let i = 0; i < 3; i++) { rect(x + i * 6 + 2, y, 2, o.h, '#eceff1'); rect(x + i * 6 + 1, y + Math.floor(o.h / 2), 4, Math.ceil(o.h / 2), '#b0bec5'); rect(x + i * 6, y + o.h - 2, 6, 2, '#78909c'); }
+    return;
+  }
+  // ----- Clockwork Tower -----
+  if (o.type === 'gear') {
+    const f = Math.floor(t * 8) % 2;
+    rect(x + 4, y, 6, 14, '#b08d57'); rect(x, y + 4, 14, 6, '#b08d57'); rect(x + 2, y + 2, 10, 10, '#c9a063');
+    rect(x + (f ? 0 : 1), y + (f ? 0 : 1), 2, 2, '#8d6a38'); rect(x + 12 - (f ? 0 : 1), y + (f ? 0 : 1), 2, 2, '#8d6a38');
+    rect(x + (f ? 0 : 1), y + 12 - (f ? 0 : 1), 2, 2, '#8d6a38'); rect(x + 12 - (f ? 0 : 1), y + 12 - (f ? 0 : 1), 2, 2, '#8d6a38');
+    rect(x + 5, y + 5, 4, 4, '#3e2c10');
+    return;
+  }
+  if (o.type === 'piston') {   // a steel rod with a brass cap
+    rect(x + 2, y, 8, o.h, '#90a4ae'); rect(x + 3, y, 2, o.h, '#cfd8dc'); rect(x, y + o.h - 5, 12, 5, '#b08d57'); rect(x + 1, y + o.h - 5, 10, 1, '#e0c080');
+    return;
+  }
+  if (o.type === 'cuckoo') {   // a little clock-house bird, wings flapping
+    const f = Math.floor(t * 12) % 2;
+    rect(x + 3, y + 3, 9, 7, '#8d5a2b'); rect(x + 1, y + 1, 12, 3, '#5d3a1a'); rect(x + 6, y - 1, 2, 2, '#5d3a1a');
+    rect(x + 12, y + 5, 3, 2, '#ff7043'); rect(x + 9, y + 5, 2, 2, '#fff'); rect(x + 10, y + 5, 1, 1, '#000');
+    rect(x, y + (f ? 3 : 7), 4, 2, '#d7ccc8'); rect(x + 4, y + 10, 5, 2, '#3e2410');
     return;
   }
   // ----- Cloud Kingdom -----
@@ -2235,7 +2448,7 @@ function statBar(label, val, max, x, y, color) {
 
 function drawSelect() {
   text('RETRO DODGE', W/2, 14, 20, '#ffd54f', 'center');
-  text('CHOOSE YOUR FIGHTER', W/2, 42, 8, '#fff', 'center');
+  text('CHOOSE YOUR FIGHTER' + (roster.length > 4 ? '  (' + (sel + 1) + '/' + roster.length + ')' : ''), W/2, 42, 8, '#fff', 'center');
   text('< HOME', 6, 5, 8, '#9a9ac0');
   text((mode === 'run' ? 'MODE: RUN' : 'MODE: DODGE') + (hard ? ' - HARD' : ''), W - 6, 5, 8, hard ? '#ff5252' : '#ffd54f', 'right');
   const w0 = winStart();
@@ -2246,7 +2459,7 @@ function drawSelect() {
     rect(x, CARD.y, CARD.w, 2, border); rect(x, CARD.y+CARD.h-2, CARD.w, 2, border);
     rect(x, CARD.y, 2, CARD.h, border); rect(x+CARD.w-2, CARD.y, 2, CARD.h, border);
     const bob = on ? Math.round(Math.sin(t*8)) * 2 : 0;
-    drawSprite(c.map, c.pal, x + CARD.w/2 - 20, CARD.y + 14 + bob, 5);
+    drawSprite(c.map, palOf(c), x + CARD.w/2 - 20, CARD.y + 14 + bob, 5);
     text(c.name, x + CARD.w/2, CARD.y + 58, 9, on ? '#ffd54f' : '#fff', 'center');
     if (c.custom) text('MINE', x + 5, CARD.y + 5, 6, '#ffd54f');
     text(c.blurb || BLURB[i], x + CARD.w/2, CARD.y + 70, 6, '#9a9ac0', 'center');
@@ -2254,13 +2467,60 @@ function drawSelect() {
     statBar('HP',  c.hp, 5, x + 6, CARD.y + 94, '#ff5252');
     statBar('SHD', Math.round(c.iframes * 2), 5, x + 6, CARD.y + 104, '#e1bee7');
   }
-  if (roster.length > 4) {
-    text('<', 3, 112, 12, '#ffd54f'); text('>', W - 3, 112, 12, '#ffd54f', 'right');
-    text('< > MORE FIGHTERS (' + (sel + 1) + '/' + roster.length + ')', W / 2, 185, 6, '#ffd54f', 'center');   // your avatars are at the end
+  if (roster.length > 4) { text('<', 3, 112, 12, '#ffd54f'); text('>', W - 3, 112, 12, '#ffd54f', 'right'); }   // your avatars are at the end
+  const cur = roster[sel];
+  if (cur.up) text('+ ' + cur.up, W/2, 184, 7, '#a7f070', 'center');
+  else if (cur.custom) text('YOUR OWN AVATAR: EQUALLY FAIR', W/2, 184, 7, '#9a9ac0', 'center');
+  if (cur.down) text('- ' + cur.down, W/2, 193, 7, '#ff8a80', 'center');
+  if (Math.floor(t * 2) % 2) text('PRESS ENTER OR TAP TO START', W/2, 203, 8, '#fff', 'center');
+  const sk = SKIN_BY_ID[loot.equip];
+  if (cur.custom) text('SKINS ARE FOR THE BUILT-IN FIGHTERS', W/2, 214, 7, '#6a6a90', 'center');
+  else text('↑ ↓ SKIN: ' + (sk ? sk.name : 'DEFAULT') + ' (' + (sk ? RARITIES[sk.r].name : 'COMMON') + ')', W/2, 214, 7, sk ? rarityColor(sk) : '#b0bec5', 'center');
+  text('← → CHOOSE   ESC HOME   M MUTE', W/2, 226, 7, '#9a9ac0', 'center');
+}
+
+function drawPacks() {
+  text('< HOME', 6, 5, 8, '#9a9ac0');
+  text('PACKS', W/2, 4, 14, '#ffd54f', 'center');
+  text('COINS ' + loot.coins, W - 6, 6, 8, '#ffd54f', 'right');
+  const px = 140;
+  if (!pk || pk.t < 1.3) {                           // a foil pack, wobbling while it opens
+    const k = pk ? pk.t / 1.3 : 0, sx = pk ? Math.round(rnd(-1, 1) * (1 + k * 5)) : 0, py = 28 + (pk ? 0 : Math.round(Math.sin(t * 3) * 2));
+    const x = px + sx;
+    for (let i = 0; i < 10; i++) { rect(x + i * 4, py - 2 + (i % 2) * 2, 4, 2, '#7986cb'); rect(x + i * 4, py + 62 - (i % 2) * 2, 4, 2, '#7986cb'); }
+    rect(x, py, 40, 62, '#3949ab'); rect(x + 2, py + 2, 36, 58, '#283593'); rect(x, py + 10, 40, 2, '#9fa8da'); rect(x, py + 50, 40, 2, '#9fa8da');
+    rect(x + 17, py + 20, 6, 22, '#ffd54f'); rect(x + 9, py + 28, 22, 6, '#ffd54f'); rect(x + 18, py + 29, 4, 4, '#fff');
+    text('PACK', x + 20, py + 3, 6, '#e8eaf6', 'center');
+    if (pk && pk.t > 1.1) { ctx.globalAlpha = Math.min(1, (pk.t - 1.1) / 0.2); rect(0, 0, W, H, '#fff'); ctx.globalAlpha = 1; }   // the flash
+  } else {
+    const sk = pk.skin, col = rarityColor(sk), a = Math.min(1, (pk.t - 1.3) / 0.25);
+    ctx.globalAlpha = (0.18 + 0.1 * Math.sin(t * 6)) * a; rect(px - 24, 22, 88, 76, col); ctx.globalAlpha = 1;
+    if (sk.r >= 2) for (let i = 0; i < 12; i++) rect(px + 20 + Math.cos(t * 2 + i * 0.52) * (36 + (i % 3) * 6), 52 + Math.sin(t * 3 + i * 1.7) * 28, 2, 2, col);
+    drawSprite(CHARS[0].map, skinPal(sk, CHARS[0].pal), px, 28 - Math.round(Math.abs(Math.sin(pk.t * 5)) * 3 * (pk.t < 2 ? 1 : 0)), 5);
+    text(RARITIES[sk.r].name, W/2, 72, 8, col, 'center');
+    text(sk.name, W/2, 83, 9, '#fff', 'center');
+    text(pk.isNew ? 'NEW SKIN! EQUIPPED' : 'DUPLICATE: +' + pk.refund + ' COINS', W/2, 95, 7, pk.isNew ? '#a7f070' : '#9a9ac0', 'center');
   }
-  if (Math.floor(t * 2) % 2) text('PRESS ENTER OR TAP TO START', W/2, 196, 10, '#fff', 'center');
-  text('← → CHOOSE   ESC HOME   M MUTE', W/2, 216, 8, '#9a9ac0', 'center');
-  text('Grab stars and hearts. Avoid everything else.', W/2, 228, 7, '#6a6a90', 'center');
+  const can = loot.coins >= PACK_COST, busy = pk && pk.t < 1.6;
+  uiButton(OPEN_BTN, busy ? '...' : (pk ? 'OPEN ANOTHER' : 'OPEN A PACK') + ' - ' + PACK_COST + ' COINS', can && !busy, '#ffd54f', 8);
+  text('ODDS: UNCOMMON 60%  RARE 26%  LEGENDARY 10%  PRISMATIC 4%', W/2, 127, 6, '#9a9ac0', 'center');
+  const owned = SKINS.filter(sk => loot.owned[sk.id]).length;
+  text('SKINS ' + owned + '/' + SKINS.length + '  (TAP ONE TO WEAR IT)', W/2, 139, 7, '#fff', 'center');
+  for (let i = 0; i < NTILES; i++) {
+    const r = tileRect(i), sk = i ? SKINS[i - 1] : null, have = !sk || loot.owned[sk.id], on = (sk ? sk.id : null) === loot.equip;
+    const border = on ? (Math.floor(t * 4) % 2 ? '#ffd54f' : '#fff') : sk ? rarityColor(sk) : RARITIES[0].color;
+    rect(r.x, r.y, r.w, r.h, '#15152e');
+    if (have) drawSprite(CHARS[0].map, sk ? skinPal(sk, CHARS[0].pal) : CHARS[0].pal, r.x + 2, r.y + 2, 2); else text('?', r.x + r.w / 2, r.y + 6, 8, '#33334d', 'center');
+    ctx.globalAlpha = have ? 1 : 0.4;
+    rect(r.x, r.y, r.w, 1, border); rect(r.x, r.y + r.h - 1, r.w, 1, border); rect(r.x, r.y, 1, r.h, border); rect(r.x + r.w - 1, r.y, 1, r.h, border);
+    if (on) { rect(r.x + 1, r.y + 1, r.w - 2, 1, border); rect(r.x + 1, r.y + r.h - 2, r.w - 2, 1, border); }
+    ctx.globalAlpha = 1;
+  }
+  const lg = ['COMMON', 'UNCOMMON', 'RARE', 'LEGENDARY', 'PRISMATIC'];
+  lg.forEach((n, i) => text(n, 38 + i * 61, 199, 6, i === 4 ? rarityColor({ r: 4 }) : RARITIES[i].color, 'center'));
+  text('COMMON = EVERY FIGHTER\'S OWN LOOK. EARN COINS BY PLAYING', W/2, 212, 6, '#6a6a90', 'center');
+  if (t < toastUntil) text(toastStr, W/2, 224, 7, '#ffd54f', 'center');
+  else text('ENTER: OPEN   ESC: HOME   FIGHTER SCREEN: ↑ ↓ CHANGE SKIN', W/2, 226, 6, '#9a9ac0', 'center');
 }
 
 function drawPlay() {
@@ -2274,8 +2534,8 @@ function drawPlay() {
     const bob = P.walk && !airborne ? Math.round(Math.abs(Math.sin(P.walk))) : 0;
     ctx.save();
     if (P.dir < 0) { ctx.translate(Math.round(P.x * 2 + P.size), 0); ctx.scale(-1, 1); }
-    if (mode === 'run' && P.slide > 0) drawSpriteSquash(P.c.map, P.c.pal, P.x, P.y, P.c.scale);
-    else drawSprite(P.c.map, P.c.pal, P.x, P.y - bob, P.c.scale);
+    if (mode === 'run' && P.slide > 0) drawSpriteSquash(P.c.map, palOf(P.c), P.x, P.y, P.c.scale);
+    else drawSprite(P.c.map, palOf(P.c), P.x, P.y - bob, P.c.scale);
     ctx.restore();
   }
   if (mode === 'run' && P.shield && P.hp > 0) {
@@ -2364,8 +2624,9 @@ function drawOver() {
   text('SCORE ' + Math.floor(score), W/2, 108, 12, '#fff', 'center');
   const newBest = Math.floor(score) >= best[bk(mode)] && best[bk(mode)] > 0;
   text(newBest ? 'NEW BEST!' : 'BEST ' + best[bk(mode)], W/2, 128, 10, '#ffd54f', 'center');
-  if (hard) text('HARD MODE', W/2, 142, 7, '#ff5252', 'center');
-  drawSprite(P.c.map, P.c.pal, W/2 - 16, 150, 4);
+  if (hard) text('HARD MODE', W/2, 40, 7, '#ff5252', 'center');
+  text('+' + runPaid + ' COINS  (TOTAL ' + loot.coins + ')', W/2, 141, 8, '#ffd54f', 'center');
+  drawSprite(P.c.map, palOf(P.c), W/2 - 16, 150, 4);
   if (Math.floor(t * 2) % 2) text('ENTER / TAP: RETRY', W/2, 188, 10, '#fff', 'center');
   text('ESC: CHANGE CHARACTER', W/2, 203, 8, '#9a9ac0', 'center');
   const hb = OVER_HOME;   // grey button
@@ -2389,7 +2650,7 @@ function drawHomeTitle() {
 
 const BTN = i => ({ x: 20 + i * 160, y: 82, w: 140, h: 104 });
 const HOME_INFO = [
-  { name: 'DODGE', lines: ['MOVE + DOUBLE JUMP', 'DODGE 8 THEMED STAGES'] },
+  { name: 'DODGE', lines: ['MOVE + DOUBLE JUMP', 'DODGE 13 THEMED STAGES'] },
   { name: 'RUN',   lines: ['AUTO-RUN: DOUBLE JUMP + SLIDE', 'STOMP BIRDS, GRAB POWER-UPS'] },
 ];
 function drawHome() {
@@ -2412,12 +2673,12 @@ function drawHome() {
     // icon preview
     const c = CHARS[0], hop = Math.abs(Math.sin(t * 5)) * 3;
     if (i === 0) {
-      drawSprite(c.map, c.pal, b.x + b.w/2 - 12 + Math.round(Math.sin(t*2) * 10), b.y + 36 - hop, 3);
+      drawSprite(c.map, palOf(c), b.x + b.w/2 - 12 + Math.round(Math.sin(t*2) * 10), b.y + 36 - hop, 3);
       drawObstacle({ type:'rock', x: b.x + 28, y: b.y + 26 + ((t * 30) % 14), w: 12, h: 12 });
       drawObstacle({ type:'rock', x: b.x + 100, y: b.y + 30 + ((t * 24 + 6) % 14), w: 10, h: 10 });
     } else {
       const jump = Math.max(0, Math.sin(t * 3)) * 14;
-      drawSprite(c.map, c.pal, b.x + 28, b.y + 36 - jump, 3);
+      drawSprite(c.map, palOf(c), b.x + 28, b.y + 36 - jump, 3);
       drawObstacle({ type:'cactus', x: b.x + 96, y: b.y + 38, w: 14, h: 20 });
       rect(b.x + 6, b.y + 60, b.w - 12, 2, '#2e7d32');
     }
@@ -2435,10 +2696,12 @@ function drawHome() {
   rect(av.x, av.y, av.w, 2, avBorder); rect(av.x, av.y + av.h - 2, av.w, 2, avBorder);
   rect(av.x, av.y, 2, av.h, avBorder); rect(av.x + av.w - 2, av.y, 2, av.h, avBorder);
   text('AVATAR MAKER', av.x + av.w / 2, av.y + 4, 8, avOn ? '#ffd54f' : '#fff', 'center');
+  text('COINS ' + loot.coins, 6, 7, 8, '#ffd54f');
+  uiButton(PACKS_BTN, 'PACKS (P)', false, '#ffd54f', 7);
   uiButton(BK_BTN, 'BACKUP (B)', false, '#ffd54f', 7);
   uiButton(RS_BTN, 'RESTORE (R)', false, '#ffd54f', 7);
   if (t < toastUntil) text(toastStr, W / 2, 3, 7, '#ffd54f', 'center');
-  text('← → ↓ CHOOSE   ENTER PLAY   M MUTE', W/2, 227, 7, '#9a9ac0', 'center');
+  text('← → ↓ CHOOSE  ENTER PLAY  P PACKS  M MUTE', W/2, 227, 7, '#9a9ac0', 'center');
   ctx.globalAlpha = 1;
   drawDissolve(clamp01(homeT / 0.6));   // the screen dissolves open in blocks as it appears
 }
@@ -2520,10 +2783,10 @@ function draw() {
   setRes(state === 'create' ? 4 : 2);
   if (state === 'create') {
     drawCreate();
-  } else if (state === 'select' || state === 'home') {
+  } else if (state === 'select' || state === 'home' || state === 'packs') {
     rect(0, 0, W, H, '#0b0b1a');
     stars.forEach(s => rect(s.x, s.y, s.z, s.z, s.z === 2 ? '#fff' : '#8888bb'));
-    if (state === 'home') drawHome(); else drawSelect();
+    if (state === 'home') drawHome(); else if (state === 'packs') drawPacks(); else drawSelect();
   } else if (state === 'cutscene') {
     drawCutscene();
   } else if (state === 'win') {
