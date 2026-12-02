@@ -463,6 +463,11 @@ const DIFF = {
 let hard = false;
 try { hard = localStorage.getItem('retroDodgeHard') === '1'; } catch (e) {}
 const D = () => hard ? DIFF.hard : DIFF.normal;
+// Every stage is harder than the one before it. lvl() is how deep into the campaign you are (it stops counting at 20,
+// so the endless mode after the ending doesn't get out of hand); it speeds up hazards, spawns them faster, makes hearts
+// scarcer, and (via bossRamp) makes the guardians keep getting tougher past the eighth.
+const lvl = () => Math.min(zone, 20);
+const bossRamp = z => (z <= 7 ? z / 7 : 1 + Math.min(z - 7, 13) * 0.06);   // 0 for the first boss, 1 by the eighth, about 1.6 by the last
 const bk = m => m + (hard ? 'Hard' : '');          // key into `best` for the current difficulty
 function setHard(v) { hard = v; try { localStorage.setItem('retroDodgeHard', v ? '1' : '0'); } catch (e) {} sfx.pick(); }
 const best = { dodge: 0, run: 0, dodgeHard: 0, runHard: 0 };
@@ -572,7 +577,8 @@ function cycleSkin(dir) {
   const i = Math.max(0, list.findIndex(sk => (sk ? sk.id : null) === loot.equip)), n = list[(i + dir + list.length) % list.length];
   loot.equip = n ? n.id : null; saveLoot(); sfx.move();
 }
-let runPaid = 0, runBosses = 0;   // coins already paid out for this run (so ending the story and then dying in Endless only pays the difference)
+const FINISH_BONUS = 1000;   // coins for beating the Overlord (finishing the game)
+let runPaid = 0, runBosses = 0, runBonus = 0;   // coins already paid out for this run (so ending the story and then dying in Endless only pays the difference)
 function awardCoins() {
   const total = Math.floor((Math.floor(score) / 25 + runBosses * 15 + (finaleDone ? 50 : 0)) * (P.c.coinMul || 1));
   const add = Math.max(0, total - runPaid);
@@ -617,7 +623,7 @@ function startGame() {
   intro = INTRO_T; goT = 0;
   phase = 'stage'; stageT = 0; boss = null; bossBanner = 0; bossSeen = false;
   cut = null; arena = false; finaleDone = false;
-  runPaid = 0; runBosses = 0;
+  runPaid = 0; runBosses = 0; runBonus = 0;
   if (mode === 'run') P.x = -P.size - 10;                    // runs in from the left
   else P.y = -P.size - 20;                                   // drops in from the top
   state = 'play'; sfx.start();
@@ -1001,9 +1007,9 @@ function pop(x, y, str, color) { pops.push({ x, y, str, color, life: 1 }); }
 const stars = Array.from({length: 40}, () => ({ x: rnd(0,W), y: rnd(0,GROUND-10), z: Math.random() < .5 ? 1 : 2 }));
 
 function spawn() {
-  const diff = Math.min(elapsed / 60, 1);
+  const diff = Math.min(elapsed / 60, 1) + lvl() * 0.03;   // later stages drop things faster
   const r = Math.random();
-  if (r < 0.05 * D().heal && P.hp < P.maxHp) {
+  if (r < 0.05 * D().heal * (1 - lvl() * 0.015) && P.hp < P.maxHp) {
     obs.push({ type:'heart', x: rnd(10, W-22), y: -12, w: 12, h: 12, vy: 60 });
   } else if (r < 0.12) {
     obs.push({ type:'star', x: rnd(10, W-22), y: -12, w: 12, h: 12, vy: 80 });
@@ -1484,7 +1490,7 @@ function gravity(dt) {
 }
 
 function updateRunPlayer(dt) {
-  scrollSpeed = (110 + Math.min(elapsed, 90) * 2.2) * D().runSpeed;
+  scrollSpeed = (110 + Math.min(elapsed, 90) * 2.2) * D().runSpeed * (1 + lvl() * 0.012);
   dist += scrollSpeed * dt;
   birdHint -= dt; zoneBanner -= dt; slideBuf -= dt; highHint -= dt;
   const grounded = jumpInput(dt);
@@ -1610,8 +1616,8 @@ const finalPhase = b => (b.final ? Math.min(2, Math.floor((b.maxHp - b.hp) / 2))
 
 function startBoss(final) {
   const def = final ? FINAL_BOSS : BOSSES[zone % BOSSES.length], sz = final ? 40 : 30;
-  // Regular bosses: 2 hit points for the first three, 3 after that. The Overlord has 5. Hard adds one.
-  const hp = (final ? 5 : (zone < 3 ? 2 : 3)) + (hard ? 1 : 0);
+  // Regular bosses: 2 hit points for the first three, 3 up to the ninth, 4 after that. The Overlord has 5. Hard adds one.
+  const hp = (final ? 5 : (zone < 3 ? 2 : zone < 9 ? 3 : 4)) + (hard ? 1 : 0);
   boss = { def, final: !!final, sz, sc: sz / 10, hp, maxHp: hp, first: !final && !bossSeen, state: 'enter', t: 0, atkT: 0, hitFlash: 0, vy: 0, tx: 0, shots: 0,
            x: mode === 'run' ? W + 40 : W / 2 - sz / 2, y: mode === 'run' ? GROUND - sz : -sz - 10 };
   phase = 'boss'; bossBanner = final ? 3.2 : 2.6; if (!final) bossSeen = true; sfx.bossIntro();
@@ -1619,7 +1625,7 @@ function startBoss(final) {
 
 // A volley that fans out from the boss in a spread: slip between the shots.
 function bossFan(b) {
-  const bs = b.final ? 1 : 0.75 + 0.25 * Math.min(1, zone / 7), n = b.final ? 7 : 5, col = b.def.pal.m;
+  const bs = b.final ? 1 : 0.75 + 0.25 * bossRamp(zone), n = b.final ? 7 : 5, col = b.def.pal.m;
   for (let i = 0; i < n; i++) {
     const a = (i - (n - 1) / 2) * 0.34;                  // radians off straight down
     obs.push({ type:'bossball', col, w: 10, h: 10, x: b.x + b.sz / 2 - 5, y: b.y + b.sz - 6, vx: Math.sin(a) * 130 * bs, vy: Math.cos(a) * 130 * bs });
@@ -1632,7 +1638,7 @@ function bossShotDodge(b) {
   // From its second phase the Overlord also calls down lightning on every third attack
   const k = (b.final && finalPhase(b) >= 1 && b.shots % 3 === 2) ? 'bolt' : kinds[Math.floor(Math.random() * kinds.length)];
   b.shots++;
-  const n0 = obs.length, bs = b.final ? 1 : 0.7 + 0.3 * Math.min(1, zone / 7);   // early bosses throw things 30% slower
+  const n0 = obs.length, bs = b.final ? 1 : 0.7 + 0.3 * bossRamp(zone);   // early bosses throw things 30% slower
   spawnFaller(Math.min(elapsed / 60, 1), k);
   for (let i = n0; i < obs.length; i++) {          // whatever it threw starts at the boss
     const o = obs[i];
@@ -1695,7 +1701,7 @@ function bossDefeated() {
   boss = null;
   if (wasFinal) { obs = []; finaleDone = true; arena = false; startCutscene('post'); return; }   // the ending
   obs.push(mode === 'run' ? { type:'heart', x: W + 10, y: GROUND - 30, w: 12, h: 12 } : { type:'heart', x: W / 2 - 6, y: -12, w: 12, h: 12, vy: 70 });   // a heart for winning
-  if (!finaleDone && zone % BOSSES.length === BOSSES.length - 1) { startCutscene('pre'); return; }   // all seventeen guardians are down: the story moves on
+  if (!finaleDone && zone % BOSSES.length === BOSSES.length - 1) { startCutscene('pre'); return; }   // all eighteen guardians are down: the story moves on
   phase = 'stage'; stageT = 0; spawnT = 2.0;
   zone++; zoneBanner = 2.4; score += 100;           // on to the next themed stage
 }
@@ -1713,12 +1719,12 @@ function updateBoss(dt) {
   // Bosses get tougher as you go: d is 0 for the first boss and reaches 1 by the eighth. Early ones throw less often,
   // give longer warnings, charge slower and stay dazed longer; the last one is about as hard as bosses used to be.
   // The Overlord is always at full strength, and gets faster with each of its three phases (fp).
-  const fp = finalPhase(b), d = b.final ? 1 : Math.min(1, zone / 7), lerp = (a, c) => a + (c - a) * d;
+  const fp = finalPhase(b), d = b.final ? 1 : bossRamp(zone), lerp = (a, c) => a + (c - a) * d;
   const hurt = b.maxHp - b.hp;                      // it also speeds up a little as it gets hurt
   const atkInt = Math.max(0.6, lerp(1.9, 1.1) - 0.1 * hurt - 0.12 * fp) * (hard ? 0.8 : 1) * (mode === 'run' ? 1.25 : 1);
   const atkDur = Math.max(3, lerp(4, 5.5) - 0.4 * hurt);
-  const telegraphT = (mode === 'run' ? lerp(1.3, 0.8) : lerp(1.6, 0.9)) * (1 - 0.1 * fp);
-  const stunT = lerp(4.5, 3.0);
+  const telegraphT = Math.max(0.55, (mode === 'run' ? lerp(1.3, 0.8) : lerp(1.6, 0.9)) * (1 - 0.1 * fp));
+  const stunT = Math.max(2.4, lerp(4.5, 3.0));
   const chargeSpd = lerp(80, 140) + (hard ? 20 : 0) + 15 * fp;
   const shots = fp >= 2 ? 2 : 1;                    // in its last phase the Overlord throws two things at once
   const homeX = 280 - sz;                           // where a Run boss stands
@@ -1830,10 +1836,12 @@ function drawBoss() {
 const CUT_LINES = {
   pre: [
     { who: '', text: 'THE EIGHTEEN GUARDIANS HAVE FALLEN...' },
+    { who: '', text: 'BUT THEY RALLY TO THEIR LEADER.' },
     { who: 'OVERLORD', text: 'WELL DONE, TINY HERO.' },
     { who: 'OVERLORD', text: 'BUT IT WAS I WHO SENT THEM.' },
-    { who: 'HERO', text: "THEN I'LL STOP YOU TOO!" },
-    { who: 'OVERLORD', text: 'COME, THEN. FACE ME!' },
+    { who: 'OVERLORD', text: 'GUARDIANS! STAND WITH ME!' },
+    { who: 'HERO', text: "THEN I'LL STOP YOU ALL!" },
+    { who: 'OVERLORD', text: 'COME, THEN. FACE US!' },
   ],
   post: [
     { who: 'OVERLORD', text: 'IMPOSSIBLE... HOW?' },
@@ -1844,8 +1852,11 @@ const CUT_LINES = {
 };
 const CUT_GROUND = 150;                                  // the cutscene's floor sits higher so the text box doesn't cover the characters
 const CUT_SKIP = { x: 262, y: 4, w: 54, h: 12 };
+// In the pre-fight scene all the guardians drop in one by one and line up in two ranks beside the Overlord, their leader.
+const GATHER_T0 = 1.0, GATHER_GAP = 0.1, GATHER_FALL = 0.55, GATHER_HOP_LINE = 4;
+function gatherPos(n) { const back = n < 9; return { x: 62 + (n % 9) * 20, y: back ? CUT_GROUND - 36 : CUT_GROUND - 20 }; }
 function startCutscene(kind) {
-  cut = { kind, i: 0, t: 0, lt: 0, shown: 0, burstT: 0 };
+  cut = { kind, i: 0, t: 0, lt: 0, shown: 0, burstT: 0, landed: [] };
   state = 'cutscene'; touchHeld = false; touchDir = 0; parts = []; sfx.bossIntro();
 }
 function cutAdvance() {
@@ -1861,6 +1872,12 @@ function updateCutscene(dt) {
     cut.burstT -= dt;
     if (cut.burstT <= 0) { burst(232 + rnd(-22, 22), CUT_GROUND - 30 + rnd(-28, 28), '#ffd54f', 3); cut.burstT = 0.12; }
   }
+  if (cut.kind === 'pre') BOSSES.forEach((_, n) => {     // dust where each guardian lands
+    if (!cut.landed[n] && cut.t >= GATHER_T0 + n * GATHER_GAP + GATHER_FALL) {
+      cut.landed[n] = true; const g = gatherPos(n); burst(g.x + 10, g.y + 20, '#cfd8dc', 4); if (n % 3 === 0) sfx.move();
+    }
+  });
+  if (cut.kind === 'pre' && cut.i === GATHER_HOP_LINE && cut.lt < dt + 0.001) { burst(252 + 30, CUT_GROUND - 30, '#ff5252', 14); shake = 5; sfx.boom(); }
   parts.forEach(p => { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 300 * dt; p.life -= dt; });
   parts = parts.filter(p => p.life > 0);
 }
@@ -1873,15 +1890,25 @@ function drawCutscene() {
   if (post) { ctx.globalAlpha = Math.min(1, (i + 1) / lines.length) * 0.55; rect(0, 0, W, CUT_GROUND, '#ff8a50'); ctx.globalAlpha = 1; }
   stars.forEach(s => { if (s.y < CUT_GROUND - 6) rect(s.x, s.y, s.z, s.z, s.z === 2 ? '#fff' : '#8888bb'); });
   rect(0, CUT_GROUND, W, 24, post ? '#3a2a4a' : '#1a0f26'); rect(0, CUT_GROUND, W, 3, post ? '#6a4a8a' : '#3a1f4a');
-  if (!post) {                                           // the seventeen guardians you beat, lined up along the top
-    ctx.globalAlpha = i === 0 ? 1 : 0.35;
-    for (let n = 0; n < BOSSES.length; n++) drawSpriteN(BOSSES[n].map, BOSSES[n].pal, 12 + n * 16, 20, 1);
-    ctx.globalAlpha = 1;
+  if (!post) {                                           // the guardians you beat: first a row of tiny ghosts, then they gather on a dais
+    if (cut.t < GATHER_T0 + 0.5) {
+      ctx.globalAlpha = 0.5;
+      for (let n = 0; n < BOSSES.length; n++) drawSpriteN(BOSSES[n].map, BOSSES[n].pal, 12 + n * 16, 20, 1);
+      ctx.globalAlpha = 1;
+    }
+    rect(56, CUT_GROUND - 16, 194, 16, '#2a1a3a'); rect(56, CUT_GROUND - 16, 194, 2, '#4a3070');
+    const chant = i === GATHER_HOP_LINE ? Math.abs(Math.sin(cut.t * 9)) * 4 : 0;   // they all jump when the Overlord calls them
+    for (let n = 0; n < BOSSES.length; n++) {            // back rank first so the front rank stands in front of it
+      const p = clamp01((cut.t - GATHER_T0 - n * GATHER_GAP) / GATHER_FALL);
+      if (p <= 0) continue;
+      const g = gatherPos(n), gy = g.y - (1 - p * p) * 170 - (p >= 1 ? chant : 0);
+      drawSpriteN(BOSSES[n].map, BOSSES[n].pal, g.x, Math.round(gy), 2);
+    }
   }
   const hop = post && i >= 1 ? Math.abs(Math.sin(cut.t * 5)) * 8 : 0;   // the hero does a victory hop afterwards
-  drawSprite(P.c.map, palOf(P.c), 36, Math.round(CUT_GROUND - 32 - hop), 4);
-  // the Overlord, 60px tall
-  const ox = 200;
+  drawSprite(P.c.map, palOf(P.c), post ? 36 : 8, Math.round(CUT_GROUND - 32 - hop), 4);
+  // the Overlord, 60px tall: off to the right at the head of his guardians before the fight
+  const ox = post ? 200 : 252;
   let oy = CUT_GROUND - 60, alpha = 1;
   if (!post) oy += Math.max(0, 1 - cut.t / 1.8) * 70;                    // rises out of the ground
   else if (i >= 2) alpha = Math.max(0, 1 - cut.lt / 2.4);                // fades away as it crumbles
@@ -1920,7 +1947,9 @@ function startWin() {
   state = 'win'; winT = 0;
   confetti = Array.from({ length: 70 }, () => ({ x: rnd(0, W), y: rnd(-H, 0), vy: rnd(25, 65), s: Math.random() < 0.5 ? 2 : 3,
     c: ['#ffd54f', '#ff5252', '#4fc3f7', '#a7f070', '#e1bee7'][Math.floor(Math.random() * 5)] }));
-  saveBest(); markCleared(); awardCoins(); sfx.zone();
+  saveBest(); markCleared(); awardCoins();
+  if (!runBonus) { runBonus = FINISH_BONUS; loot.coins += runBonus; saveLoot(); }   // a big reward for finishing the game
+  sfx.zone();
 }
 function updateWin(dt) {
   winT += dt;
@@ -1937,7 +1966,7 @@ function drawWin() {
   drawSprite(P.c.map, palOf(P.c), W / 2 - 16, Math.round(74 - Math.abs(Math.sin(winT * 4)) * 8), 4);   // the hero hops
   text('SCORE ' + Math.floor(score), W / 2, 112, 11, '#fff', 'center');
   text('BEST ' + best[bk(mode)] + (hard ? '  (HARD)' : ''), W / 2, 125, 8, '#ffd54f', 'center');
-  text('+' + runPaid + ' COINS', W / 2, 136, 7, '#ffd54f', 'center');
+  text('+' + (runPaid + runBonus) + ' COINS  (INCLUDES ' + runBonus + ' FINISH BONUS)', W / 2, 136, 7, '#ffd54f', 'center');
   uiButton(WIN_END, 'KEEP PLAYING (ENDLESS)', true, '#ffd54f', 8);
   rect(WIN_HOME.x, WIN_HOME.y, WIN_HOME.w, WIN_HOME.h, '#6b6b76'); rect(WIN_HOME.x, WIN_HOME.y, WIN_HOME.w, 2, '#8d8d98'); rect(WIN_HOME.x, WIN_HOME.y + WIN_HOME.h - 2, WIN_HOME.w, 2, '#4e4e58');
   text('HOME (H)', WIN_HOME.x + WIN_HOME.w / 2, WIN_HOME.y + 5, 8, '#f0f0f4', 'center');
@@ -2023,8 +2052,8 @@ function update(dt) {
     if (stageT >= STAGE_LEN[mode]) startBoss();      // the stage is over: boss time
     spawnT -= dt;
     if (spawnT <= 0) {
-      if (mode === 'run') { spawnRun(); spawnT = Math.max(1.0, 1.8 - elapsed * 0.01) * rnd(.9, 1.35) * D().runSpawn; }
-      else { spawn(); spawnT = Math.max(0.22, 0.85 - elapsed * 0.011) * rnd(.7, 1.3) * D().spawn; }
+      if (mode === 'run') { spawnRun(); spawnT = Math.max(1.0, 1.8 - elapsed * 0.01) * rnd(.9, 1.35) * D().runSpawn * (1 - lvl() * 0.018); }
+      else { spawn(); spawnT = Math.max(0.22, 0.85 - elapsed * 0.011) * rnd(.7, 1.3) * D().spawn * (1 - lvl() * 0.025); }
     }
   } else if (boss) updateBoss(dt);                    // during a boss fight only the boss sends hazards
 
@@ -2991,7 +3020,7 @@ function drawOver() {
   const newBest = Math.floor(score) >= best[bk(mode)] && best[bk(mode)] > 0;
   text(newBest ? 'NEW BEST!' : 'BEST ' + best[bk(mode)], W/2, 128, 10, '#ffd54f', 'center');
   if (hard) text('HARD MODE', W/2, 40, 7, '#ff5252', 'center');
-  text('+' + runPaid + ' COINS  (TOTAL ' + loot.coins + ')', W/2, 141, 8, '#ffd54f', 'center');
+  text('+' + (runPaid + runBonus) + ' COINS  (TOTAL ' + loot.coins + ')', W/2, 141, 8, '#ffd54f', 'center');
   drawSprite(P.c.map, palOf(P.c), W/2 - 16, 150, 4);
   if (Math.floor(t * 2) % 2) text('ENTER / TAP: RETRY', W/2, 188, 10, '#fff', 'center');
   text('ESC: CHANGE CHARACTER', W/2, 203, 8, '#9a9ac0', 'center');
