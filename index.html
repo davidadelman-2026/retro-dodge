@@ -256,6 +256,7 @@ let birdHint = 0, birdSeen = false, lastBird = false;
 let combo = 0, zone = 0, zoneBanner = 0, pops = [];
 const INTRO_T = 1.3;          // seconds of the "enter the game" animation at the start of every round
 let intro = 0, goT = 0;
+let homeT = 0, prevState = 'home';   // homeT = seconds since the home screen opened (drives its entrance animation)
 let slideBuf = 0, highHint = 0, highSeen = false, lastKind = '', lightFlash = 0;
 const comboMult = () => Math.min(5, 1 + Math.floor(combo / 5));
 function goSelect() { mode = MODES[homeSel]; state = 'select'; sfx.pick(); }
@@ -784,6 +785,8 @@ function updateIntro(dt) {
 function update(dt) {
   t += dt;
   syncMusic();
+  if (state === 'home') { if (prevState !== 'home') homeT = 0; homeT += dt; }   // restart the entrance each time home opens
+  prevState = state;
   const starSpeed = state === 'play' && mode === 'run' ? scrollSpeed * 0.05 : 6;
   stars.forEach(s => { s.x -= s.z * starSpeed * dt; if (s.x < 0) s.x += W; });
   if (state !== 'play') return;
@@ -1171,22 +1174,56 @@ function drawPlay() {
   if (mode === 'run' && zoneBanner > 0) text('ZONE ' + (zone + 1) + ': ' + ZONES[zone % ZONES.length].name, W/2, 76, 12, '#fff', 'center');
 }
 
-// Curtains slide open, then READY? turns into GO! (which pops big and shrinks, then fades).
+// A chunky 5x7 pixel font (just the letters the animations need), drawn from squares.
+const GLYPHS = {
+  R: ['1111.','1...1','1...1','1111.','1.1..','1..1.','1...1'],
+  E: ['11111','1....','1....','1111.','1....','1....','11111'],
+  A: ['.111.','1...1','1...1','11111','1...1','1...1','1...1'],
+  D: ['1111.','1...1','1...1','1...1','1...1','1...1','1111.'],
+  Y: ['1...1','1...1','.1.1.','..1..','..1..','..1..','..1..'],
+  G: ['.111.','1...1','1....','1.111','1...1','1...1','.111.'],
+  O: ['.111.','1...1','1...1','1...1','1...1','1...1','.111.'],
+  '?': ['.111.','1...1','....1','...1.','..1..','.....','..1..'],
+  '!': ['..1..','..1..','..1..','..1..','..1..','.....','..1..'],
+};
+// px = size of one font pixel in game pixels; y is the top of the letters.
+function pixelText(str, cx, y, px, color) {
+  const x0 = Math.round(cx - (str.length * 6 * px - px) / 2), sh = Math.max(1, Math.floor(px / 2));
+  for (const pass of [0, 1]) {            // pass 0 = black drop shadow, pass 1 = the letters
+    let x = x0;
+    for (const ch of str) {
+      const g = GLYPHS[ch];
+      if (g) g.forEach((row, r) => { for (let c = 0; c < 5; c++) if (row[c] === '1')
+        rect(x + c * px + (pass ? 0 : sh), y + r * px + (pass ? 0 : sh), px, px, pass ? color : '#000'); });
+      x += 6 * px;
+    }
+  }
+}
+// A black mosaic that dissolves away in blocks, sweeping from the top-left. p: 0 = all black, 1 = gone.
+function drawDissolve(p) {
+  if (p >= 1) return;
+  const S = 16;
+  for (let cy = 0; cy < H / S; cy++) for (let cx = 0; cx < W / S; cx++) {
+    const noise = (((cx * 73856093) ^ (cy * 19349663)) >>> 0) % 1000 / 1000;
+    if (((cx + cy) / (W / S + H / S)) * 0.55 + noise * 0.45 > p) rect(cx * S, cy * S, S, S, '#000');
+  }
+}
+
+// The round intro: the screen dissolves open in blocks, then READY? turns into GO! (big, shrinking, fading).
 function drawIntro() {
   if (intro <= 0 && goT <= 0) return;
   const p = intro > 0 ? Math.min(1, 1 - intro / INTRO_T) : 1;
   if (intro > 0) {
-    const h = (1 - Math.min(1, p / 0.3)) * (H / 2);
-    if (h > 0) { rect(0, 0, W, h, '#000'); rect(0, H - h, W, h, '#000'); }
+    drawDissolve(Math.min(1, p / 0.4));
   }
-  let word = '', size = 20, color = '#fff', alpha = 1;
+  let word = '', size = 3, color = '#fff', alpha = 1;   // size = pixel-font pixel size
   if (intro > 0) {
     if (p < 0.25) return;
-    if (p < 0.62) { word = 'READY?'; size = 20 + Math.round(Math.sin(t * 14)); }
-    else { word = 'GO!'; color = '#ffd54f'; size = Math.round(34 - 14 * ((p - 0.62) / 0.38)); }
+    if (p < 0.62) { word = 'READY?'; size = 3; }
+    else { word = 'GO!'; color = '#ffd54f'; size = Math.round(6 - 3 * ((p - 0.62) / 0.38)); }
   } else { word = 'GO!'; color = '#ffd54f'; alpha = goT / 0.55; }
   ctx.globalAlpha = alpha;
-  text(word, W / 2, 104 - size / 2, size, color, 'center');
+  pixelText(word, W / 2, 104 - (7 * size) / 2, size, color);
   ctx.globalAlpha = 1;
 }
 
@@ -1205,16 +1242,34 @@ function drawOver() {
   text('HOME (H)', hb.x + hb.w / 2, hb.y + 5, 8, '#f0f0f4', 'center');
 }
 
+const clamp01 = x => Math.max(0, Math.min(1, x));
+// Home entrance: the title's letters drop in one by one with a bounce.
+function drawHomeTitle() {
+  const s = 'RETRO DODGE', size = 24, cw = size * 0.6, x0 = W / 2 - (s.length * cw) / 2;
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === ' ') continue;
+    const k = clamp01((homeT - 0.15 - i * 0.05) / 0.45);
+    if (k <= 0) continue;
+    const y = 16 - (1 - bounceOut(k)) * 70;
+    text(s[i], x0 + (i + 0.5) * cw, Math.round(y / 2) * 2, size, '#ffd54f', 'center');   // snapped to a coarse grid
+  }
+}
+
 const BTN = i => ({ x: 20 + i * 160, y: 82, w: 140, h: 104 });
 const HOME_INFO = [
   { name: 'DODGE', lines: ['MOVE + DOUBLE JUMP', 'DODGE FALLING STUFF'] },
   { name: 'RUN',   lines: ['AUTO-RUN: DOUBLE JUMP + SLIDE', 'STOMP BIRDS, GRAB POWER-UPS'] },
 ];
 function drawHome() {
-  text('RETRO DODGE', W/2, 16, 24, '#ffd54f', 'center');
+  drawHomeTitle();
+  ctx.globalAlpha = clamp01((homeT - 0.7) / 0.3);
   text('PICK A GAME', W/2, 52, 10, '#fff', 'center');
+  ctx.globalAlpha = 1;
   for (let i = 0; i < 2; i++) {
     const b = BTN(i), on = i === homeSel, info = HOME_INFO[i];
+    // The two cards slide in from opposite sides, moving in 4-pixel steps.
+    const e = 1 - Math.pow(1 - clamp01((homeT - 0.35 - i * 0.12) / 0.5), 3);
+    ctx.save(); ctx.translate(Math.round((1 - e) * (i === 0 ? -(b.x + b.w) : W - b.x) / 4) * 4, 0);
     rect(b.x, b.y, b.w, b.h, on ? '#2a2a5a' : '#15152e');
     const border = on ? (Math.floor(t*4)%2 ? '#ffd54f' : '#fff') : '#33334d';
     rect(b.x, b.y, b.w, 2, border); rect(b.x, b.y+b.h-2, b.w, 2, border);
@@ -1235,7 +1290,9 @@ function drawHome() {
     info.lines.forEach((l, j) => text(l, b.x + b.w/2, b.y + 66 + j * 8, 6, '#9a9ac0', 'center'));
     rect(b.x + b.w/2 - 30, b.y + 84, 60, 14, on ? '#ffd54f' : '#33334d');
     text('> PLAY', b.x + b.w/2, b.y + 87, 8, on ? '#12122a' : '#fff', 'center', !on);
+    ctx.restore();
   }
+  ctx.globalAlpha = clamp01((homeT - 0.9) / 0.3);   // best scores, Avatar Maker button and footer fade in last
   text('BEST ' + best.dodge, BTN(0).x + 70, BTN(0).y + BTN(0).h + 6, 7, '#ffd54f', 'center');
   text('BEST ' + best.run,   BTN(1).x + 70, BTN(1).y + BTN(1).h + 6, 7, '#ffd54f', 'center');
   const av = AV_BTN, avOn = homeSel === 2;
@@ -1245,6 +1302,8 @@ function drawHome() {
   rect(av.x, av.y, 2, av.h, avBorder); rect(av.x + av.w - 2, av.y, 2, av.h, avBorder);
   text('AVATAR MAKER', av.x + av.w / 2, av.y + 4, 8, avOn ? '#ffd54f' : '#fff', 'center');
   text('← → ↓ CHOOSE   ENTER PLAY   M MUTE', W/2, 227, 7, '#9a9ac0', 'center');
+  ctx.globalAlpha = 1;
+  drawDissolve(clamp01(homeT / 0.6));   // the screen dissolves open in blocks as it appears
 }
 
 function uiButton(r, label, on, onBg = '#ffd54f', size = 7) {
