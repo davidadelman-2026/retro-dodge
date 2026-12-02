@@ -152,6 +152,13 @@ const sfx = {
 // Lead/bass are MIDI note numbers (0 = rest). Drums: k kick, s snare, h hat.
 const MUSIC_VOL = 0.06;
 const midiHz = n => 440 * Math.pow(2, (n - 69) / 12);
+// Building blocks for the menu theme (theme 9, below): bass patterns for one bar (8 steps) and the chord progression.
+const BASS_BAR_A = r => [r, 0, 0, r, 0, 0, r + 12, 0];
+const BASS_BAR_B = r => [r, 0, 0, r + 7, 0, r + 12, 0, r + 7];
+const MENU_CHORDS = [[57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 64, 67], [55, 59, 62, 64]];   // Am7, Fmaj7, Cmaj7, G6
+const MENU_ROOTS = [45, 41, 48, 43];
+const MENU_ARP_ORDER = [0, 2, 1, 3, 2, 3, 1, 2, 3, 1, 2, 0, 1, 2, 3, 2];   // which chord note each step plays
+const MENU_ARP_HITS  = [1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 0];   // and on which steps it plays at all
 const THEMES = [
   { name: 'Night Plains', bpm: 128, wave: 'square', leadVol: 1,
     lead:  [69,0,72,0,76,0,72,0, 74,0,77,0,76,72,69,0],
@@ -189,6 +196,15 @@ const THEMES = [
     lead:  [64,0,64,67,0,64,63,0, 62,0,62,65,0,62,61,0],
     bass:  [40,40,0,40,40,0,40,43, 38,38,0,38,38,0,38,41],
     drums: 'khshkhshkhskhsks' },
+  // Theme 9: the menu theme. Slow and laid-back: jazzy minor-seventh chords (Am7, Fmaj7, Cmaj7, G6), a swinging
+  // beat, a soft arpeggio, a mellow triangle lead and a warm pad, with a tempo-synced echo. 64 steps, about 21 seconds.
+  { name: 'Menu', bpm: 90, swing: 0.16, echo: true, vol: 0.55, wave: 'triangle', leadVol: 1.5, leadLen: 1.6,
+    lead: [76,0,0,74,0,72,0,0, 69,0,0,72,0,0,71,0,   72,0,0,69,0,0,74,0, 72,0,0,0,69,0,0,0,
+           76,0,0,79,0,76,0,0, 74,0,72,0,0,71,0,0,   74,0,0,71,0,0,69,0, 67,0,0,0,69,0,71,0],
+    arp:   MENU_CHORDS.flatMap(ch => MENU_ARP_ORDER.map((ix, n) => MENU_ARP_HITS[n] ? ch[ix] + 12 : 0)),
+    pad:   MENU_CHORDS, padEvery: 16,
+    bass:  MENU_ROOTS.flatMap(r => [...BASS_BAR_A(r), ...BASS_BAR_B(r)]),
+    drums: 'khshkhshkhshkhsk'.repeat(4) },
 ];
 const music = { on: false, theme: -1, step: 0, next: 0, timer: null };
 let noiseBuf = null;
@@ -200,18 +216,41 @@ function ac() {
   } catch (e) {}
   return actx;
 }
-function tone(freq, t0, dur, type, vol) {
+// A feedback delay for the menu theme: synced to the tempo and darkened so each repeat fades out softly.
+let busIn = null, busDelay = null;
+function bus() {
+  if (!busIn) {
+    busIn = actx.createGain(); busDelay = actx.createDelay(1);
+    const fb = actx.createGain(), lp = actx.createBiquadFilter(), wet = actx.createGain();
+    fb.gain.value = 0.34; lp.type = 'lowpass'; lp.frequency.value = 2400; wet.gain.value = 0.4;
+    busIn.connect(actx.destination);                                          // the dry sound
+    busIn.connect(busDelay); busDelay.connect(lp); lp.connect(fb); fb.connect(busDelay);   // the echo loop
+    lp.connect(wet); wet.connect(actx.destination);
+  }
+  return busIn;
+}
+function tone(freq, t0, dur, type, vol, wet) {
   const o = actx.createOscillator(), g = actx.createGain();
   o.type = type; o.frequency.value = freq;
   g.gain.setValueAtTime(vol, t0);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(g); g.connect(actx.destination);
+  o.connect(g); g.connect(wet ? bus() : actx.destination);
   o.start(t0); o.stop(t0 + dur + 0.02);
 }
-function kick(t0) {
+// A soft held chord: fades in and out slowly, two slightly detuned triangle waves per note for a warm shimmer.
+function padChord(notes, t0, dur, vol) {
+  notes.forEach(n => [1, 1.004].forEach(det => {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = 'triangle'; o.frequency.value = midiHz(n) * det;
+    g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol / 2, t0 + 0.35);
+    g.gain.setValueAtTime(vol / 2, t0 + dur - 0.5); g.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(bus()); o.start(t0); o.stop(t0 + dur + 0.02);
+  }));
+}
+function kick(t0, vol = MUSIC_VOL * 3) {
   const o = actx.createOscillator(), g = actx.createGain();
   o.type = 'sine'; o.frequency.setValueAtTime(150, t0); o.frequency.exponentialRampToValueAtTime(40, t0 + 0.12);
-  g.gain.setValueAtTime(MUSIC_VOL * 3, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.14);
+  g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.14);
   o.connect(g); g.connect(actx.destination); o.start(t0); o.stop(t0 + 0.16);
 }
 function noiseHit(t0, dur, hp, vol) {
@@ -225,20 +264,28 @@ function noiseHit(t0, dur, hp, vol) {
   g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   s.connect(f); f.connect(g); g.connect(actx.destination); s.start(t0); s.stop(t0 + dur + 0.02);
 }
+// Themes can be any length (all of a theme's arrays match), and may add: vol, echo, swing, leadLen, an arp line,
+// and a pad (a list of chords, one every padEvery steps). The stage themes use none of those extras.
 function playStep(th, s, t0, stepDur) {
-  if (th.lead[s]) tone(midiHz(th.lead[s]), t0, stepDur * 0.9, th.wave, MUSIC_VOL * th.leadVol);
-  if (th.bass[s]) tone(midiHz(th.bass[s]), t0, stepDur * 0.95, 'triangle', MUSIC_VOL * 1.8);
+  const V = MUSIC_VOL * (th.vol || 1), e = !!th.echo;
+  if (th.lead[s]) tone(midiHz(th.lead[s]), t0, stepDur * (th.leadLen || 0.9), th.wave, V * th.leadVol, e);
+  if (th.arp && th.arp[s]) tone(midiHz(th.arp[s]), t0, stepDur * 0.8, 'square', V * 0.3, e);
+  if (th.pad && s % th.padEvery === 0) padChord(th.pad[Math.floor(s / th.padEvery)], t0, stepDur * th.padEvery, V * 0.5);
+  if (th.bass[s]) tone(midiHz(th.bass[s]), t0, stepDur * 0.95, 'triangle', V * 1.8);
   const d = th.drums[s];
-  if (d === 'k') kick(t0);
-  else if (d === 's') noiseHit(t0, 0.1, 1800, MUSIC_VOL * 1.5);
-  else if (d === 'h') noiseHit(t0, 0.04, 7000, MUSIC_VOL * 0.8);
+  if (d === 'k') kick(t0, V * 3);
+  else if (d === 's') noiseHit(t0, 0.1, 1800, V * 1.5);
+  else if (d === 'h') noiseHit(t0, 0.04, 7000, V * 0.8);
 }
 function musicTick() {
   if (!music.on || !actx) return;
   if (muted) { music.next = actx.currentTime + 0.05; return; }   // stay in sync while muted
-  const th = THEMES[music.theme], stepDur = 60 / th.bpm / 2;
+  // If we fell behind (say the browser had paused audio until your first tap), skip ahead instead of replaying a burst of old notes
+  if (music.next < actx.currentTime - 0.2) music.next = actx.currentTime + 0.05;
+  const th = THEMES[music.theme], stepDur = 60 / th.bpm / 2, len = th.lead.length;
   while (music.next < actx.currentTime + 0.15) {
-    playStep(th, music.step % 16, music.next, stepDur);
+    const swing = music.step % 2 ? (th.swing || 0) * stepDur : 0;   // swing: every other step lands a little late
+    playStep(th, music.step % len, music.next + swing, stepDur);
     music.next += stepDur; music.step++;
   }
 }
@@ -250,15 +297,20 @@ function musicStart(theme, delay) {
   if (!ac()) return;
   musicStop();
   music.on = true; music.theme = theme; music.step = 0; music.next = actx.currentTime + delay;
+  if (THEMES[theme].echo) { bus(); busDelay.delayTime.value = 60 / THEMES[theme].bpm * 0.75; }   // a dotted-eighth echo
   music.timer = setInterval(musicTick, 50);
 }
-// Called every frame: Run mode plays the current zone's theme; everything else is silent.
+// Called every frame: the menus play the menu theme, a round plays its stage's theme, and everything else is silent.
+const MENU_THEME = 9;
 function syncMusic() {
-  const want = state === 'play' ? (arena ? 8 : zone % NZONES) : -1;
+  const menu = state === 'home' || state === 'select' || state === 'create';
+  const want = menu ? MENU_THEME : state === 'play' ? (arena ? 8 : zone % NZONES) : -1;
   if (want === music.theme) return;
   if (want < 0) musicStop();
   else musicStart(want, music.on ? 1.0 : 0.5);   // longer gap on a zone change so the jingle plays first
 }
+// Browsers keep audio paused until the first tap or key press: wake it up then so the menu music starts right away.
+['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, () => { if (actx && actx.state === 'suspended') actx.resume(); }, { passive: true }));
 document.addEventListener('visibilitychange', () => {
   if (!actx) return;
   if (document.hidden) actx.suspend(); else actx.resume();
