@@ -159,6 +159,7 @@ const MENU_CHORDS = [[57, 60, 64, 67], [53, 57, 60, 64], [55, 59, 64, 67], [55, 
 const MENU_ROOTS = [45, 41, 48, 43];
 const MENU_ARP_ORDER = [0, 2, 1, 3, 2, 3, 1, 2, 3, 1, 2, 0, 1, 2, 3, 2];   // which chord note each step plays
 const MENU_ARP_HITS  = [1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 1, 0, 1, 0];   // and on which steps it plays at all
+const BOSS_BASS = r => [r, r, r + 12, r, r, r + 12, r, r + 7];             // a pounding one-bar bass line for the boss theme
 const THEMES = [
   { name: 'Night Plains', bpm: 128, wave: 'square', leadVol: 1,
     lead:  [69,0,72,0,76,0,72,0, 74,0,77,0,76,72,69,0],
@@ -196,7 +197,7 @@ const THEMES = [
     lead:  [64,0,64,67,0,64,63,0, 62,0,62,65,0,62,61,0],
     bass:  [40,40,0,40,40,0,40,43, 38,38,0,38,38,0,38,41],
     drums: 'khshkhshkhskhsks' },
-  // Theme 9: the menu theme. Slow and laid-back: jazzy minor-seventh chords (Am7, Fmaj7, Cmaj7, G6), a swinging
+  // Theme 9: an alternative menu theme (currently unused; see MENU_THEME). Slow and laid-back: jazzy minor-seventh chords (Am7, Fmaj7, Cmaj7, G6), a swinging
   // beat, a soft arpeggio, a mellow triangle lead and a warm pad, with a tempo-synced echo. 64 steps, about 21 seconds.
   { name: 'Menu', bpm: 90, swing: 0.16, echo: true, vol: 0.55, wave: 'triangle', leadVol: 1.5, leadLen: 1.6,
     lead: [76,0,0,74,0,72,0,0, 69,0,0,72,0,0,71,0,   72,0,0,69,0,0,74,0, 72,0,0,0,69,0,0,0,
@@ -205,8 +206,15 @@ const THEMES = [
     pad:   MENU_CHORDS, padEvery: 16,
     bass:  MENU_ROOTS.flatMap(r => [...BASS_BAR_A(r), ...BASS_BAR_B(r)]),
     drums: 'khshkhshkhshkhsk'.repeat(4) },
+  // Theme 10: the guardian-boss theme. Fast and driving: a pounding bass on E-C-B, a snarling sawtooth riff in E minor
+  // (with the tense flat second, F), a piercing high arpeggio and a busy kick-and-snare. 32 steps = 4 bars.
+  { name: 'Boss', bpm: 148, wave: 'sawtooth', leadVol: 0.6, vol: 0.9,
+    lead: [76,0,77,76,0,79,0,76,   77,76,0,74,0,72,0,71,   72,0,76,72,0,79,0,76,   71,0,75,71,0,78,0,75],
+    arp:  [0,83,0,79,0,83,0,79,    0,83,0,79,0,83,0,79,    0,84,0,79,0,84,0,79,    0,87,0,83,0,87,0,83],
+    bass: [...BOSS_BASS(40), ...BOSS_BASS(40), ...BOSS_BASS(36), ...BOSS_BASS(35)],
+    drums: 'khshkksh'.repeat(3) + 'khshkhss' },
 ];
-const music = { on: false, theme: -1, step: 0, next: 0, timer: null };
+const music = { on: false, theme: -1, step: 0, next: 0, timer: null, tempoMul: 1 };   // tempoMul: boss themes speed up as the boss is hurt
 let noiseBuf = null;
 
 function ac() {
@@ -232,6 +240,7 @@ function bus() {
 function tone(freq, t0, dur, type, vol, wet) {
   const o = actx.createOscillator(), g = actx.createGain();
   o.type = type; o.frequency.value = freq;
+  g.gain.value = 0;          // silent until the note's own volume kicks in (the default of 1.0 can leak a one-sample click)
   g.gain.setValueAtTime(vol, t0);
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   o.connect(g); g.connect(wet ? bus() : actx.destination);
@@ -241,7 +250,7 @@ function tone(freq, t0, dur, type, vol, wet) {
 function padChord(notes, t0, dur, vol) {
   notes.forEach(n => [1, 1.004].forEach(det => {
     const o = actx.createOscillator(), g = actx.createGain();
-    o.type = 'triangle'; o.frequency.value = midiHz(n) * det;
+    o.type = 'triangle'; o.frequency.value = midiHz(n) * det; g.gain.value = 0;
     g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol / 2, t0 + 0.35);
     g.gain.setValueAtTime(vol / 2, t0 + dur - 0.5); g.gain.linearRampToValueAtTime(0.0001, t0 + dur);
     o.connect(g); g.connect(bus()); o.start(t0); o.stop(t0 + dur + 0.02);
@@ -249,6 +258,7 @@ function padChord(notes, t0, dur, vol) {
 }
 function kick(t0, vol = MUSIC_VOL * 3) {
   const o = actx.createOscillator(), g = actx.createGain();
+  g.gain.value = 0;
   o.type = 'sine'; o.frequency.setValueAtTime(150, t0); o.frequency.exponentialRampToValueAtTime(40, t0 + 0.12);
   g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.14);
   o.connect(g); g.connect(actx.destination); o.start(t0); o.stop(t0 + 0.16);
@@ -260,7 +270,7 @@ function noiseHit(t0, dur, hp, vol) {
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   }
   const s = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
-  s.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = hp;
+  s.buffer = noiseBuf; f.type = 'highpass'; f.frequency.value = hp; g.gain.value = 0;
   g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   s.connect(f); f.connect(g); g.connect(actx.destination); s.start(t0); s.stop(t0 + dur + 0.02);
 }
@@ -282,7 +292,7 @@ function musicTick() {
   if (muted) { music.next = actx.currentTime + 0.05; return; }   // stay in sync while muted
   // If we fell behind (say the browser had paused audio until your first tap), skip ahead instead of replaying a burst of old notes
   if (music.next < actx.currentTime - 0.2) music.next = actx.currentTime + 0.05;
-  const th = THEMES[music.theme], stepDur = 60 / th.bpm / 2, len = th.lead.length;
+  const th = THEMES[music.theme], stepDur = 60 / (th.bpm * music.tempoMul) / 2, len = th.lead.length;
   while (music.next < actx.currentTime + 0.15) {
     const swing = music.step % 2 ? (th.swing || 0) * stepDur : 0;   // swing: every other step lands a little late
     playStep(th, music.step % len, music.next + swing, stepDur);
@@ -301,10 +311,16 @@ function musicStart(theme, delay) {
   music.timer = setInterval(musicTick, 50);
 }
 // Called every frame: the menus play the menu theme, a round plays its stage's theme, and everything else is silent.
-const MENU_THEME = 9;
+// The menus play theme 0 (Night Plains, the first level's music), so it carries straight on into the first stage.
+// Theme 9 is a slower, jazzier alternative that is currently unused: set MENU_THEME to 9 to bring it back.
+const MENU_THEME = 0, BOSS_THEME = 10;
 function syncMusic() {
   const menu = state === 'home' || state === 'select' || state === 'create';
-  const want = menu ? MENU_THEME : state === 'play' ? (arena ? 8 : zone % NZONES) : -1;
+  // In a boss fight the boss theme takes over from the stage theme (the Overlord has its own, theme 8).
+  const fighting = state === 'play' && phase === 'boss' && boss;
+  const want = menu ? MENU_THEME : state === 'play' ? (arena ? 8 : fighting ? BOSS_THEME : zone % NZONES) : -1;
+  // The harder you hit a boss, the faster its music gets: +5% tempo for every hit it has taken
+  music.tempoMul = fighting && (music.theme === BOSS_THEME || music.theme === 8) ? 1 + 0.05 * (boss.maxHp - boss.hp) : 1;
   if (want === music.theme) return;
   if (want < 0) musicStop();
   else musicStart(want, music.on ? 1.0 : 0.5);   // longer gap on a zone change so the jingle plays first
