@@ -1151,6 +1151,12 @@ function bossShotDodge(b) {
 function bossShotRun(b) {
   const kinds = b.final ? ALL_SHOTS_RUN : BOSS_SHOTS_RUN[zone % BOSSES.length];
   const kind = (b.final && finalPhase(b) >= 1 && b.shots % 3 === 2) ? 'storm' : kinds[Math.floor(Math.random() * kinds.length)];
+  // Every fourth throw is a low shockwave scuttling along the ground, faster than the scroll: jump it.
+  if (b.shots % 4 === 3) {
+    b.shots++;
+    obs.push({ type:'shockwave', x: b.x - 16, y: GROUND - 10, w: 14, h: 10, fast: 70 + (b.final ? 20 : 0), dir: -1 }); sfx.warn();
+    return;
+  }
   b.shots++;
   const o = makeHazard(kind);
   if (o.type !== 'lightning') {                    // lightning strikes ahead of you; everything else starts at the boss
@@ -1267,6 +1273,10 @@ function updateBoss(dt) {
         if (b.y >= GROUND - sz) {
           b.y = GROUND - sz; b.state = 'stunned'; b.t = 0; shake = 8; sfx.boom();
           burst(b.x + sz / 2, GROUND, '#cfd8dc', 14);
+          // The slam sends a shockwave rolling out along the floor each way: jump it. Slower for the early bosses.
+          const ws = lerp(85, 140) + (hard ? 15 : 0) + 15 * fp;
+          obs.push({ type:'shockwave', x: b.x - 12, y: GROUND - 10, w: 14, h: 10, vy: 0, vx: -ws, dir: -1 },
+                   { type:'shockwave', x: b.x + sz - 2, y: GROUND - 10, w: 14, h: 10, vy: 0, vx: ws, dir: 1 });
         }
         break;
       case 'stunned':                               // dazed on the ground: this is your chance to land on its head
@@ -1699,6 +1709,13 @@ function drawObstacle(o) {
       ctx.lineWidth = lw; ctx.strokeStyle = col; trace(o.pts); o.forks.forEach(trace);
     });
     ctx.restore();
+    return;
+  }
+  if (o.type === 'shockwave') {   // a low crescent of dust and energy racing along the floor, leaning the way it travels
+    const d = o.dir || -1, f = Math.floor(t * 14) % 2;
+    rect(x + (d < 0 ? 0 : 8), y + 6, 6, 4, '#ffcc80');
+    rect(x + 3, y + 2 + f, 8, 8 - f, '#ff9800'); rect(x + 5, y + 4, 4, 6, '#fff3e0');
+    rect(x + (d < 0 ? 9 : 2), y + 7, 4, 3, 'rgba(255,204,128,.6)');
     return;
   }
   // ----- Jungle Run -----
