@@ -323,6 +323,11 @@ const THEMES = [
     lead:  [62,0,0,65,0,62,0,0, 60,0,0,63,0,60,0,0],
     bass:  [38,0,38,0,0,38,0,41, 36,0,36,0,0,36,0,39],
     drums: 'k.k.s.kkk.k.s.ks' },
+  // Theme 20: Sakura Temple, the eighteenth stage. Calm but tense: a pentatonic flute line over taiko-style drums. 16 steps.
+  { name: 'Sakura Temple', bpm: 100, wave: 'triangle', leadVol: 1.5, vol: 1.0,
+    lead:  [69,0,72,0,74,0,72,69, 67,0,0,0,69,0,0,0],
+    bass:  [45,0,0,0,45,0,0,0, 43,0,0,0,43,0,0,0],
+    drums: 'k...s...k..ks.s.' },
 ];
 const music = { on: false, theme: -1, step: 0, next: 0, timer: null, tempoMul: 1 };   // tempoMul: boss themes speed up as the boss is hurt
 let noiseBuf = null;
@@ -424,7 +429,7 @@ function musicStart(theme, delay) {
 // The menus play theme 0 (Night Plains, the first level's music), so it carries straight on into the first stage.
 // Theme 9 is a slower, jazzier alternative that is currently unused: set MENU_THEME to 9 to bring it back.
 const MENU_THEME = 0, BOSS_THEME = 10;
-const STAGE_THEME = [0, 1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14, 15, 16, 17, 18, 19];   // which music theme each stage plays (8 and 10 are the boss themes, 9 the unused menu theme)
+const STAGE_THEME = [0, 1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];   // which music theme each stage plays (8 and 10 are the boss themes, 9 the unused menu theme)
 function syncMusic() {
   const menu = state === 'home' || state === 'select' || state === 'create' || state === 'packs';
   // In a boss fight the boss theme takes over from the stage theme (the Overlord has its own, theme 8).
@@ -1025,6 +1030,8 @@ const FALLERS = [
   ['cannonball', 0, 2], ['barrel', 0, 2], ['parrot', 0, 1.5],
   ['asteroid', 0, 2], ['martian', 0, 2], ['satellite', 0, 1.5],
   ['dinoegg', 0, 2], ['ptero', 0, 2], ['bonespike', 0, 1.5],
+  ['lantern', 0, 2], ['taiko', 0, 2], ['bamboo', 0, 1.5],
+  ['pinball', 6, 1.5], ['wasp', 8, 1.5], ['mace', 10, 1.5], ['missile', 14, 1.5], ['pillar', 16, 1.5],
 ];
 // Dodge stages reuse the Run zones' scenery, colors and music; a stage ends when its boss is beaten (see STAGE_LEN).
 // Each stage only drops hazards from its own list.
@@ -1046,6 +1053,7 @@ const DODGE_STAGES = [
   ['cannonball', 'barrel', 'parrot', 'boulder', 'bolt', 'curtain', 'anvil'],        // Pirate Harbor
   ['asteroid', 'martian', 'satellite', 'comet', 'bolt', 'curtain', 'wobble'],        // Asteroid Belt (space)
   ['dinoegg', 'ptero', 'bonespike', 'boulder', 'bolt', 'curtain', 'anvil'],          // Dino Valley
+  ['lantern', 'taiko', 'bamboo', 'comet', 'bolt', 'curtain', 'wobble'],              // Sakura Temple
 ];
 function pickWeighted(list) {
   let r = Math.random() * list.reduce((a, f) => a + f[2], 0);
@@ -1188,6 +1196,22 @@ function spawnFaller(diff, forceKind) {
       obs.push({ type:'ptero', w: 20, h: 10, baseX: bx, x: bx, y: -10, vy: 110 + diff*70, sway: rnd(28, 54), swayRate: rnd(3, 4.5), swayT: rnd(0, 6) }); break; }
     case 'bonespike': // Dino Valley: a sharpened bone spears down after a short warning
       obs.push({ type:'bonespike', w: 8, h: 24, x: rnd(4, W - 12), y: -24, vy: 225 + diff*100, warn: 0.5 * D().warn }); break;
+    case 'lantern': { const bx = rnd(30, W - 30);   // Sakura: a paper lantern drifting down
+      obs.push({ type:'lantern', w: 12, h: 16, baseX: bx, x: bx, y: -16, vy: 50 + diff*35, sway: rnd(20, 40), swayRate: rnd(1.6, 2.4), swayT: rnd(0, 6) }); break; }
+    case 'taiko':     // Sakura: a bouncing war drum
+      obs.push({ type:'taiko', w: 14, h: 14, x: rnd(20, W - 34), y: -14, vy: 100, g: 380, vx: side() * rnd(25, 55), bounces: 3 }); break;
+    case 'bamboo':    // Sakura: a sharpened bamboo spear drops after a short warning
+      obs.push({ type:'bamboo', w: 8, h: 28, x: rnd(4, W - 12), y: -28, vy: 230 + diff*100, warn: 0.5 * D().warn }); break;
+    case 'mace': { const bx = rnd(80, W - 80);   // a heavy spiked ball swinging wide as it falls
+      obs.push({ type:'mace', w: 18, h: 18, baseX: bx, x: bx, y: -18, vy: 60 + diff*35, sway: rnd(50, 80), swayRate: rnd(1.2, 1.8), swayT: rnd(0, 6) }); break; }
+    case 'wasp': { const bx = rnd(30, W - 30);   // a wasp darting side to side, fast
+      obs.push({ type:'wasp', w: 12, h: 10, baseX: bx, x: bx, y: -10, vy: 120 + diff*70, sway: rnd(24, 40), swayRate: rnd(7, 9), swayT: rnd(0, 6) }); break; }
+    case 'missile':   // a missile dives in steeply after a warning
+      obs.push({ type:'missile', w: 8, h: 20, x: rnd(10, W - 18), y: -20, vy: 300 + diff*100, warn: 0.6 * D().warn }); break;
+    case 'pinball':   // a chrome ball that ricochets five times
+      obs.push({ type:'pinball', w: 10, h: 10, x: rnd(20, W - 30), y: -10, vy: 100, g: 380, vx: side() * rnd(70, 110), bounces: 5 }); break;
+    case 'pillar':    // a stone column crashes down after a warning
+      obs.push({ type:'pillar', w: 10, h: 30, x: rnd(4, W - 14), y: -30, vy: 190 + diff*80, warn: 0.6 * D().warn }); break;
     case 'anvil':     // fast and heavy, with a warning mark first
       obs.push({ type:'anvil', x: rnd(6, W - 28), y: -16, w: 22, h: 14, vy: 210 + diff*100, warn: 0.55 * D().warn }); break;
   }
@@ -1216,12 +1240,20 @@ const ZONE_HAZARDS = [
   ['cannonball', 'barrel', 'parrot', 'spikes', 'beam', 'storm'],            // Pirate Harbor
   ['asteroid', 'martian', 'satellite', 'spikes', 'beam', 'storm'],          // Asteroid Belt (space)
   ['dinoegg', 'ptero', 'bonespike', 'spikes', 'beam', 'storm'],             // Dino Valley
+  ['lantern', 'taiko', 'bamboo', 'spikes', 'beam', 'storm'],                // Sakura Temple
 ];
 // More obstacles, shared across stages (Dodge's row of falling spikes is Run's pop-up spikes)
 [[0, 'sawblade', 'arrow'], [1, 'bomb', 'spikelet'], [2, 'arrow'], [3, 'sawblade', 'spikelet'], [4, 'bomb', 'arrow'], [5, 'arrow'],
  [6, 'sawblade', 'spikelet'], [7, 'bomb', 'arrow'], [8, 'sawblade'], [9, 'bomb', 'arrow'], [10, 'sawblade', 'spikelet']].forEach(([z, ...kinds]) => {
   DODGE_STAGES[z].push(...kinds);
   ZONE_HAZARDS[z].push(...kinds.map(k => (k === 'spikelet' ? 'popspikes' : k)));
+});
+// Five more shared obstacles
+[[0, 'pinball', 'pillar'], [1, 'wasp', 'missile'], [2, 'mace'], [3, 'missile', 'pinball'], [4, 'wasp', 'pillar'], [5, 'mace'], [6, 'missile', 'wasp'],
+ [7, 'pillar', 'pinball'], [8, 'mace', 'missile'], [9, 'wasp', 'pinball'], [10, 'mace', 'pillar'], [11, 'pinball', 'missile'], [12, 'wasp', 'mace'],
+ [13, 'pillar', 'missile'], [14, 'wasp', 'pinball'], [15, 'mace', 'pillar'], [16, 'missile', 'pinball'], [17, 'wasp', 'mace', 'pillar']].forEach(([z, ...kinds]) => {
+  DODGE_STAGES[z].push(...kinds);
+  ZONE_HAZARDS[z].push(...kinds);
 });
 function makeHazard(kind) {
   const ri = (a, b) => Math.round(rnd(a, b));
@@ -1283,6 +1315,21 @@ function makeHazard(kind) {
       return { type:'arrow', dir: -1, w: 20, h: 5, y: bottom - 5, fast: 90 };
     }
     case 'popspikes':  return { type:'popspikes', w: 18, h: 0, maxH: 14, pop: 1.4, age: rnd(0, 1.4) };   // spikes that pop up and sink back
+    case 'mace':       return { type:'mace', w: 18, h: 18, fast: 28, hop: 28, hopRate: 2.6, hopT: rnd(0, 3) };      // a big slow hopper
+    case 'pinball':    return { type:'pinball', w: 10, h: 10, fast: 40, hop: 34, hopRate: 5, hopT: rnd(0, 3) };
+    case 'missile':    return { type:'missile', w: 20, h: 8, fast: 100 };                                          // low and fast: jump it
+    case 'pillar':     return { type:'pillar', w: 10, h: 24 };
+    case 'wasp': {     // darts in at head height
+      const bottom = GROUND - P.size - 4 - rnd(0, Math.pow(jumpV(), 2) / 1400 * 0.4);
+      return { type:'wasp', w: 12, h: 10, y: bottom - 10, y0: bottom - 10, bob: 10, bobRate: 8, bobT: rnd(0, 6), fast: 60 };
+    }
+    // ----- Sakura Temple -----
+    case 'taiko':      return { type:'taiko', w: 14, h: 14, fast: 35, hop: 22, hopRate: 4, hopT: rnd(0, 3) };
+    case 'bamboo':     return { type:'bamboo', w: 8, h: 0, maxH: 26, pop: 1.5, age: rnd(0, 1.5) };               // shoots that spring up and sink back
+    case 'lantern': {  // floats in at head height
+      const bottom = GROUND - P.size - 4 - rnd(0, Math.pow(jumpV(), 2) / 1400 * 0.4);
+      return { type:'lantern', w: 12, h: 16, y: bottom - 16, y0: bottom - 16, bob: 7, bobRate: 2.8, bobT: rnd(0, 6), fast: 22 };
+    }
     // ----- Dino Valley -----
     case 'dinoegg':    return { type:'dinoegg', w: 12, h: 14 };
     case 'bonespike':  return { type:'bonespike', w: 12, h: 0, maxH: 22, pop: 1.6, age: rnd(0, 1.6) };      // bones that jut up out of the ground and sink back
@@ -1530,6 +1577,7 @@ const BOSSES = [   // acc = the top row (horns, ears, crown...); row6 = optional
   { name: 'CAPTAIN CRIMSON', acc: 'aaaaaaaaaa', pal: { b: '#c62828', k: '#2b0a0a', e: '#ffffff', m: '#ffd54f', a: '#212121' } },
   { name: 'STAR EATER',    acc: '.a.a..a.a.', pal: { b: '#37474f', k: '#000000', e: '#ffeb3b', m: '#ff4081', a: '#80d8ff' } },
   { name: 'TYRANT REX',    acc: 'a.a.a.a.a.', pal: { b: '#689f38', k: '#1b3a0a', e: '#ffeb3b', m: '#ffffff', a: '#f57f17' } },
+  { name: 'SHOGUN',        acc: 'a..aaaa..a', pal: { b: '#ad1457', k: '#2a0a1a', e: '#ffee58', m: '#ffffff', a: '#ffd54f' } },
 ];
 BOSSES.forEach(d => { d.map = BOSS_BASE.slice(); d.map[0] = d.acc; if (d.row6) d.map[6] = d.row6; });
 // The final boss: purple, crowned, glaring red eyes and a wide grin. It is drawn at 40px instead of 30px.
@@ -1542,9 +1590,9 @@ const WHITE_PAL = { b: '#fff', k: '#fff', e: '#fff', m: '#fff', a: '#fff' };
 const STAGE_LEN = { dodge: 50, run: 40 };   // seconds of regular play in a stage before its boss arrives
 // What each boss throws, by stage (Dodge sends these falling; Run sends them along the ground)
 const BOSS_SHOTS_DODGE = [['rock', 'comet', 'boulder'], ['cactus', 'tumble', 'rock'], ['icicle', 'snowman'], ['fireball', 'meteor'],
-                          ['coconut', 'crate'], ['jelly', 'anchor'], ['saucer', 'comet'], ['ghost', 'bat', 'pumpkin'], ['drone', 'hovercar', 'barrier'], ['gumdrop', 'candycane', 'donut'], ['crystal', 'geode', 'minecart'], ['thundercloud', 'twister', 'spikeballoon'], ['gear', 'piston', 'cuckoo'], ['shroom', 'sporepuff', 'thornvine'], ['cannonball', 'barrel', 'parrot'], ['asteroid', 'martian', 'satellite'], ['dinoegg', 'ptero', 'bonespike']];
+                          ['coconut', 'crate'], ['jelly', 'anchor'], ['saucer', 'comet'], ['ghost', 'bat', 'pumpkin'], ['drone', 'hovercar', 'barrier'], ['gumdrop', 'candycane', 'donut'], ['crystal', 'geode', 'minecart'], ['thundercloud', 'twister', 'spikeballoon'], ['gear', 'piston', 'cuckoo'], ['shroom', 'sporepuff', 'thornvine'], ['cannonball', 'barrel', 'parrot'], ['asteroid', 'martian', 'satellite'], ['dinoegg', 'ptero', 'bonespike'], ['lantern', 'taiko', 'bamboo']];
 const BOSS_SHOTS_RUN = [['cactus', 'crate', 'spikes', 'log'], ['tumbleweed', 'cactus', 'log'], ['icicle', 'snowman', 'iceblock'], ['fireball', 'flames', 'crate'],
-                        ['snake', 'log', 'crate'], ['jelly', 'crab', 'coral'], ['saucer', 'crate', 'spikes'], ['tomb', 'ghost', 'spikes'], ['hovercar', 'barrier', 'spikes'], ['gumdrop', 'candycane', 'donut'], ['crystal', 'geode', 'minecart'], ['twister', 'spikeballoon', 'thundercloud'], ['gear', 'piston', 'cuckoo'], ['shroom', 'sporepuff', 'thornvine'], ['cannonball', 'barrel', 'parrot'], ['asteroid', 'martian', 'satellite'], ['dinoegg', 'ptero', 'bonespike']];
+                        ['snake', 'log', 'crate'], ['jelly', 'crab', 'coral'], ['saucer', 'crate', 'spikes'], ['tomb', 'ghost', 'spikes'], ['hovercar', 'barrier', 'spikes'], ['gumdrop', 'candycane', 'donut'], ['crystal', 'geode', 'minecart'], ['twister', 'spikeballoon', 'thundercloud'], ['gear', 'piston', 'cuckoo'], ['shroom', 'sporepuff', 'thornvine'], ['cannonball', 'barrel', 'parrot'], ['asteroid', 'martian', 'satellite'], ['dinoegg', 'ptero', 'bonespike'], ['lantern', 'taiko', 'bamboo']];
 // The Overlord throws everything the guardians did
 const ALL_SHOTS_DODGE = [...new Set(BOSS_SHOTS_DODGE.flat())], ALL_SHOTS_RUN = [...new Set(BOSS_SHOTS_RUN.flat())];
 
@@ -1781,7 +1829,7 @@ function drawBoss() {
 // ENTER / SPACE / a tap advances the text (the first press finishes the line); ESC or SKIP jumps to the end of the scene.
 const CUT_LINES = {
   pre: [
-    { who: '', text: 'THE SEVENTEEN GUARDIANS HAVE FALLEN...' },
+    { who: '', text: 'THE EIGHTEEN GUARDIANS HAVE FALLEN...' },
     { who: 'OVERLORD', text: 'WELL DONE, TINY HERO.' },
     { who: 'OVERLORD', text: 'BUT IT WAS I WHO SENT THEM.' },
     { who: 'HERO', text: "THEN I'LL STOP YOU TOO!" },
@@ -1827,7 +1875,7 @@ function drawCutscene() {
   rect(0, CUT_GROUND, W, 24, post ? '#3a2a4a' : '#1a0f26'); rect(0, CUT_GROUND, W, 3, post ? '#6a4a8a' : '#3a1f4a');
   if (!post) {                                           // the seventeen guardians you beat, lined up along the top
     ctx.globalAlpha = i === 0 ? 1 : 0.35;
-    for (let n = 0; n < BOSSES.length; n++) drawSpriteN(BOSSES[n].map, BOSSES[n].pal, 12 + n * 18, 20, 1);
+    for (let n = 0; n < BOSSES.length; n++) drawSpriteN(BOSSES[n].map, BOSSES[n].pal, 12 + n * 16, 20, 1);
     ctx.globalAlpha = 1;
   }
   const hop = post && i >= 1 ? Math.abs(Math.sin(cut.t * 5)) * 8 : 0;   // the hero does a victory hop afterwards
@@ -2098,7 +2146,7 @@ function text(str, x, y, size=8, color='#fff', align='left', shadow=true) {
 function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); }
 
 // Each stage / zone has its own scenery, colors and music; the next one begins when its boss is beaten.
-const NZONES = 17;   // the normal themed zones; ZONES has one more entry, the final arena
+const NZONES = 18;   // the normal themed zones; ZONES has one more entry, the final arena
 const ZONES = [
   { name: 'NIGHT PLAINS',  sky: ['#0b0b2e', '#3a1c5e'], ground: ['#2e7d32', '#66bb6a', '#1b5e20'], sil: '#2a1550' },
   { name: 'DESERT SUNSET', sky: ['#3a1050', '#ff8a50'], ground: ['#a1662f', '#d9a066', '#6d4421'], sil: '#6b2a45' },
@@ -2117,7 +2165,8 @@ const ZONES = [
   { name: 'PIRATE HARBOR', sky: ['#1a2a5a', '#ff9a5a'], ground: ['#6d4c2f', '#a1783f', '#3e2a14'], sil: '#0f1b3a' },
   { name: 'ASTEROID BELT', sky: ['#0a0220', '#6a1f7a'], ground: ['#3a3550', '#6a6490', '#1f1b33'], sil: '#2a1450' },
   { name: 'DINO VALLEY', sky: ['#2a1005', '#e07a30'], ground: ['#5d4a2a', '#8d7040', '#3a2c14'], sil: '#4a2410' },
-  { name: 'FINAL BATTLE',  sky: ['#0a0010', '#4a0a2a'], ground: ['#2a1030', '#5a2060', '#150818'], sil: '#1a0a20' },   // the Overlord's arena (index 17)
+  { name: 'SAKURA TEMPLE', sky: ['#3a1030', '#f48fb1'], ground: ['#6d4c41', '#8d6e63', '#4e342e'], sil: '#4a1a3a' },
+  { name: 'FINAL BATTLE',  sky: ['#0a0010', '#4a0a2a'], ground: ['#2a1030', '#5a2060', '#150818'], sil: '#1a0a20' },   // the Overlord's arena (index 18)
 ];
 
 // Background scenery for each zone, drawn as silhouettes that scroll slower than the ground (parallax).
@@ -2170,7 +2219,9 @@ function drawScenery(zi, off) {
       case 16: { const h = 30 + hs * 30, sway = Math.round(Math.sin(t * 1.2 + n) * 1);                                // tall prehistoric ferns
                 rect(cx - 2, GROUND - h, 4, h, c);
                 for (let k = 0; k < 4; k++) { const ly = GROUND - h + k * 6, lw = 16 - k * 2; rect(cx - lw + sway, ly, lw - 2, 3, c); rect(cx + 2 + sway, ly + 2, lw - 2, 3, c); } break; }
-      case 17: { const h = 50 + hs * 30; pyramid(cx, GROUND, 26, h, c); if (Math.floor(t * 3 + n) % 2) rect(cx - 1, GROUND - h - 2, 2, 2, '#ff1744'); break; }   // dark spires with red lights
+      case 17: if (hs > 0.5) { rect(cx - 14, GROUND - 34, 4, 34, c); rect(cx + 10, GROUND - 34, 4, 34, c); rect(cx - 18, GROUND - 40, 36, 4, c); rect(cx - 14, GROUND - 30, 28, 3, c); }   // torii gates
+              else { rect(cx - 2, GROUND - 26, 4, 26, c); disc(cx, GROUND - 34, 12, c); disc(cx - 10, GROUND - 28, 8, c); disc(cx + 10, GROUND - 28, 8, c); } break;           // and cherry trees
+      case 18: { const h = 50 + hs * 30; pyramid(cx, GROUND, 26, h, c); if (Math.floor(t * 3 + n) % 2) rect(cx - 1, GROUND - h - 2, 2, 2, '#ff1744'); break; }   // dark spires with red lights
       case 7: rect(cx - 2, GROUND - 34, 4, 34, c); rect(cx - 12, GROUND - 28, 12, 3, c); rect(cx + 2, GROUND - 22, 10, 3, c);
               rect(cx - 12, GROUND - 32, 3, 6, c); rect(cx + 8, GROUND - 26, 3, 6, c); rect(x + 44, GROUND - 12, 10, 12, c); break;   // dead trees and graves
     }
@@ -2267,6 +2318,61 @@ function drawObstacle(o) {
   }
   if (o.type === 'popspikes') {
     for (let i = 0; i < 3; i++) { rect(x + i * 6 + 2, y, 2, o.h, '#eceff1'); rect(x + i * 6 + 1, y + Math.floor(o.h / 2), 4, Math.ceil(o.h / 2), '#b0bec5'); rect(x + i * 6, y + o.h - 2, 6, 2, '#78909c'); }
+    return;
+  }
+  // ----- Five more shared obstacles -----
+  if (o.type === 'mace') {
+    rect(x + 4, y + 4, 10, 10, '#455a64'); rect(x + 2, y + 6, 14, 6, '#455a64'); rect(x + 6, y + 2, 6, 14, '#455a64');
+    rect(x + 8, y, 2, 3, '#cfd8dc'); rect(x + 8, y + 15, 2, 3, '#cfd8dc'); rect(x, y + 8, 3, 2, '#cfd8dc'); rect(x + 15, y + 8, 3, 2, '#cfd8dc');
+    rect(x + 2, y + 2, 2, 2, '#cfd8dc'); rect(x + 14, y + 2, 2, 2, '#cfd8dc'); rect(x + 2, y + 14, 2, 2, '#cfd8dc'); rect(x + 14, y + 14, 2, 2, '#cfd8dc');
+    rect(x + 6, y + 6, 3, 3, '#90a4ae');
+    return;
+  }
+  if (o.type === 'wasp') {
+    const f = Math.floor(t * 20) % 2;
+    rect(x + 3, y + 3, 7, 5, '#ffd600'); rect(x + 5, y + 3, 1, 5, '#212121'); rect(x + 8, y + 3, 1, 5, '#212121');
+    rect(x + 10, y + 4, 2, 3, '#ffd600'); rect(x + 11, y + 4, 1, 1, '#f44336'); rect(x, y + 5, 3, 1, '#212121');
+    rect(x + 4, y + (f ? 0 : 1), 4, 3, 'rgba(224,247,250,.85)');
+    return;
+  }
+  if (o.type === 'missile') {
+    const fl = Math.floor(t * 16) % 2;
+    if (o.h > o.w) {   // diving: nose down
+      rect(x + 1, y + 3, 6, 14, '#eceff1'); rect(x + 2, y + 17, 4, 3, '#e53935'); rect(x, y + 3, 2, 5, '#e53935'); rect(x + 6, y + 3, 2, 5, '#e53935');
+      rect(x + 3, y + 8, 2, 2, '#4fc3f7'); rect(x + 3, y, 2, fl ? 3 : 2, '#ffb300');
+    } else {           // flying left: nose on the left
+      rect(x + 3, y + 1, 14, 6, '#eceff1'); rect(x, y + 2, 4, 4, '#e53935'); rect(x + 14, y, 4, 2, '#e53935'); rect(x + 14, y + 6, 4, 2, '#e53935');
+      rect(x + 8, y + 3, 2, 2, '#4fc3f7'); rect(x + 17, y + 3, fl ? 3 : 2, 2, '#ffb300');
+    }
+    return;
+  }
+  if (o.type === 'pinball') {
+    rect(x + 2, y, 6, 10, '#cfd8dc'); rect(x, y + 2, 10, 6, '#cfd8dc'); rect(x, y + 4, 10, 2, '#e53935');
+    rect(x + 2, y + 2, 3, 2, '#fff'); rect(x + 6, y + 7, 2, 2, '#78909c');
+    return;
+  }
+  if (o.type === 'pillar') {
+    rect(x, y, 10, o.h, '#b0a89a'); rect(x, y, 10, 3, '#d7ccc8'); rect(x, y + o.h - 3, 10, 3, '#d7ccc8');
+    rect(x + 3, y + 4, 1, o.h - 8, '#8d867a'); rect(x + 6, y + 4, 1, o.h - 8, '#8d867a');
+    return;
+  }
+  // ----- Sakura Temple -----
+  if (o.type === 'lantern') {
+    const g = Math.floor(t * 6) % 2;
+    rect(x + 4, y, 4, 2, '#ffd54f'); rect(x + 1, y + 2, 10, 12, '#e53935'); rect(x + 3, y + 3, 6, 10, g ? '#ff7043' : '#ff8a65');
+    rect(x + 5, y + 3, 2, 10, '#ffcc80'); rect(x + 1, y + 6, 10, 1, '#b71c1c'); rect(x + 1, y + 10, 10, 1, '#b71c1c'); rect(x + 4, y + 14, 4, 2, '#ffd54f');
+    return;
+  }
+  if (o.type === 'taiko') {
+    rect(x + 1, y + 1, 12, 2, '#fff3e0'); rect(x + 1, y + 11, 12, 2, '#fff3e0'); rect(x + 2, y + 3, 10, 8, '#c62828');
+    rect(x + 3, y + 4, 1, 1, '#ffd54f'); rect(x + 10, y + 4, 1, 1, '#ffd54f'); rect(x + 3, y + 9, 1, 1, '#ffd54f'); rect(x + 10, y + 9, 1, 1, '#ffd54f'); rect(x + 6, y + 6, 2, 2, '#ffd54f');
+    return;
+  }
+  if (o.type === 'bamboo') {
+    const hh = o.h;
+    rect(x + 1, y, o.w - 2, hh, '#7cb342'); rect(x + 2, y, 1, hh, '#aed581');
+    for (let k = 6; k < hh - 2; k += 8) rect(x, y + k, o.w, 2, '#33691e');
+    rect(x + 2, y + hh - 3, o.w - 4, 3, '#33691e');
     return;
   }
   // ----- Dino Valley -----
@@ -2910,7 +3016,7 @@ function drawHomeTitle() {
 
 const BTN = i => ({ x: 20 + i * 160, y: 82, w: 140, h: 104 });
 const HOME_INFO = [
-  { name: 'DODGE', lines: ['MOVE + DOUBLE JUMP', 'DODGE 17 THEMED STAGES'] },
+  { name: 'DODGE', lines: ['MOVE + DOUBLE JUMP', 'DODGE 18 THEMED STAGES'] },
   { name: 'RUN',   lines: ['AUTO-RUN: DOUBLE JUMP + SLIDE', 'STOMP BIRDS, GRAB POWER-UPS'] },
 ];
 function drawHome() {
