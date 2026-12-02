@@ -168,6 +168,22 @@ const THEMES = [
     lead:  [76,0,76,79,0,76,75,0, 74,0,74,77,0,74,73,0],
     bass:  [40,40,40,40,40,40,43,40, 38,38,38,38,38,38,41,38],
     drums: 'khshkhshkhshkhsk' },
+  { name: 'Jungle Run', bpm: 120, wave: 'square', leadVol: 1,
+    lead:  [62,0,65,0,67,0,65,62, 69,0,67,0,65,0,62,0],
+    bass:  [38,0,38,0,41,0,41,0, 43,0,43,0,41,0,38,0],
+    drums: 'k.hhk.h.k.hhk.hk' },
+  { name: 'Deep Sea', bpm: 96, wave: 'triangle', leadVol: 1.5,
+    lead:  [72,0,0,76,0,0,79,0, 76,0,0,72,0,0,67,0],
+    bass:  [36,0,0,0,43,0,0,0, 41,0,0,0,40,0,0,0],
+    drums: 'k...h...k...h...' },
+  { name: 'Space Station', bpm: 140, wave: 'sawtooth', leadVol: 0.55,
+    lead:  [81,0,76,0,81,0,84,0, 83,0,79,0,83,0,88,0],
+    bass:  [45,45,0,45,45,0,45,0, 43,43,0,43,43,0,43,0],
+    drums: 'k.h.k.h.k.hhk.h.' },
+  { name: 'Haunted Night', bpm: 108, wave: 'square', leadVol: 0.9,
+    lead:  [66,0,0,69,0,66,0,0, 64,0,0,67,0,64,0,0],
+    bass:  [42,0,0,0,42,0,0,0, 40,0,0,0,40,0,0,0],
+    drums: 'k.......k.s.....' },
 ];
 const music = { on: false, theme: -1, step: 0, next: 0, timer: null };
 let noiseBuf = null;
@@ -248,9 +264,21 @@ let state = 'home';   // home | select | play | over
 let sel = 0, t = 0;
 const MODES = ['dodge', 'run'];
 let homeSel = 0, mode = 'dodge';
-const best = { dodge: 0, run: 0 };
-const BKEY = { dodge: 'retroDodgeBest', run: 'retroRunBest' };
-try { best.dodge = +localStorage.getItem(BKEY.dodge) || 0; best.run = +localStorage.getItem(BKEY.run) || 0; } catch (e) {}
+// Difficulty. Hard starts you with one less heart (never fewer than 2), shortens your hit-protection, speeds
+// everything up, spawns hazards faster and unlocks them sooner, warns for less time, and makes hearts scarcer.
+// Time score is worth 1.5x to make up for it. Each difficulty keeps its own best scores.
+const DIFF = {
+  normal: { hp: 0,  spawn: 1,   runSpawn: 1,    speed: 1,    runSpeed: 1,   warn: 1,   unlock: 1,   heal: 1,   iframes: 1,   score: 1 },
+  hard:   { hp: -1, spawn: 0.7, runSpawn: 0.85, speed: 1.25, runSpeed: 1.2, warn: 0.7, unlock: 0.6, heal: 0.4, iframes: 0.7, score: 1.5 },
+};
+let hard = false;
+try { hard = localStorage.getItem('retroDodgeHard') === '1'; } catch (e) {}
+const D = () => hard ? DIFF.hard : DIFF.normal;
+const bk = m => m + (hard ? 'Hard' : '');          // key into `best` for the current difficulty
+function setHard(v) { hard = v; try { localStorage.setItem('retroDodgeHard', v ? '1' : '0'); } catch (e) {} sfx.pick(); }
+const best = { dodge: 0, run: 0, dodgeHard: 0, runHard: 0 };
+const BKEY = { dodge: 'retroDodgeBest', run: 'retroRunBest', dodgeHard: 'retroDodgeBestHard', runHard: 'retroRunBestHard' };
+try { for (const k in BKEY) best[k] = +localStorage.getItem(BKEY[k]) || 0; } catch (e) {}
 let dist = 0, jumpBuf = 0, touchHeld = false, overAt = 0, scrollSpeed = 120;
 let birdHint = 0, birdSeen = false, lastBird = false;
 let combo = 0, zone = 0, zoneBanner = 0, pops = [];
@@ -267,7 +295,7 @@ function startGame() {
   const c = roster[sel];
   rememberSel();
   const size = 8 * c.scale;
-  P = { c, x: mode === 'run' ? 56 : W/2 - size/2, size, y: GROUND - size, vy: 0, jumps: 0, dj: 0, shield: false, bounce: false, slide: 0, slideCd: 0, hp: c.hp, maxHp: Math.max(c.hp, 5), inv: 0, dir: 1, walk: 0 };
+  P = { c, x: mode === 'run' ? 56 : W/2 - size/2, size, y: GROUND - size, vy: 0, jumps: 0, dj: 0, shield: false, bounce: false, slide: 0, slideCd: 0, hp: Math.max(Math.min(c.hp, 2), c.hp + D().hp), maxHp: Math.max(c.hp, 5), inv: 0, dir: 1, walk: 0 };
   obs = []; parts = []; spawnT = mode === 'run' ? 1.4 : 1; score = 0; elapsed = 0; shake = 0; flash = 0;
   dist = 0; jumpBuf = 0; scrollSpeed = 110; birdHint = 0; birdSeen = false; lastBird = false;
   combo = 0; zone = 0; zoneBanner = 0; pops = [];
@@ -464,6 +492,7 @@ const slotRect = i => ({ x: 164 + i * 38, y: 2, w: 34, h: 18 });
 const nameRect = { x: 52, y: 167, w: 86, h: 14 };
 const saveRect = { x: 150, y: 216, w: 58, h: 18 }, delRect = { x: 212, y: 216, w: 46, h: 18 }, backRect = { x: 262, y: 216, w: 52, h: 18 };
 const AV_BTN = { x: 100, y: 203, w: 120, h: 16 };
+const DIFF_N = { x: 96, y: 66, w: 60, h: 12 }, DIFF_H = { x: 164, y: 66, w: 60, h: 12 };   // NORMAL / HARD toggle on the home screen
 const BK_BTN = { x: 10, y: 203, w: 84, h: 16 }, RS_BTN = { x: 226, y: 203, w: 84, h: 16 };   // backup / restore, either side of the Avatar Maker button
 const OVER_HOME = { x: 110, y: 216, w: 100, h: 18 };   // grey "HOME" button on the game-over screen
 const inRect = (p, r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
@@ -531,6 +560,7 @@ addEventListener('keydown', e => {
     else if (k === 'arrowup' || k === 'w') { if (homeSel === 2) { homeSel = MODES.indexOf(mode); sfx.move(); } }
     else if (['arrowleft','arrowright','a','d'].includes(k)) { if (homeSel < 2) { homeSel = 1 - homeSel; mode = MODES[homeSel]; sfx.move(); } }
     else if (k === 'enter' || k === ' ') { if (homeSel === 2) goCreate(); else goSelect(); }
+    else if (k === 'h') setHard(!hard);
     else if (k === 'b') backupAvatars();
     else if (k === 'r') restoreAvatars();
   } else if (state === 'select') {
@@ -562,6 +592,8 @@ const cardX = i => (W - (4*CARD.w + 3*CARD.gap)) / 2 + i * (CARD.w + CARD.gap);
 cv.addEventListener('pointerdown', e => {
   const p = toCanvas(e);
   if (state === 'home') {
+    if (inRect(p, DIFF_N)) { setHard(false); return; }
+    if (inRect(p, DIFF_H)) { setHard(true); return; }
     if (inRect(p, AV_BTN)) { homeSel = 2; goCreate(); return; }
     for (let i = 0; i < 2; i++) {
       const b = BTN(i);
@@ -623,7 +655,7 @@ const stars = Array.from({length: 40}, () => ({ x: rnd(0,W), y: rnd(0,GROUND-10)
 function spawn() {
   const diff = Math.min(elapsed / 60, 1);
   const r = Math.random();
-  if (r < 0.05 && P.hp < P.maxHp) {
+  if (r < 0.05 * D().heal && P.hp < P.maxHp) {
     obs.push({ type:'heart', x: rnd(10, W-22), y: -12, w: 12, h: 12, vy: 60 });
   } else if (r < 0.12) {
     obs.push({ type:'star', x: rnd(10, W-22), y: -12, w: 12, h: 12, vy: 80 });
@@ -643,7 +675,7 @@ function pickWeighted(list) {
   return list[0][0];
 }
 function spawnFaller(diff) {
-  const avail = FALLERS.filter(f => elapsed >= f[1]);
+  const avail = FALLERS.filter(f => elapsed >= f[1] * D().unlock);
   let pick = pickWeighted(avail);
   if (pick === lastKind) pick = pickWeighted(avail);   // one re-roll to cut repeats
   lastKind = pick;
@@ -656,7 +688,7 @@ function spawnFaller(diff) {
     case 'bolt': {   // lightning: a warning line, then an instant strike from the sky to the ground
       // Half the time it lands near the player so you have to move; the other half anywhere.
       const cx = Math.random() < 0.5 ? Math.max(14, Math.min(W - 14, P.x + P.size / 2 + rnd(-40, 40))) : rnd(14, W - 14);
-      obs.push({ type:'lightning', x: cx - 7, y: 0, w: 14, h: GROUND, vy: 0, warn: 0.9, life: 0.3 }); break; }
+      obs.push({ type:'lightning', x: cx - 7, y: 0, w: 14, h: GROUND, vy: 0, warn: 0.9 * D().warn, life: 0.3 }); break; }
     case 'comet': { const d = side();         // falls on a diagonal
       obs.push({ type:'comet', x: d > 0 ? rnd(-30, W * 0.55) : rnd(W * 0.45, W + 30), y: -12, w: 10, h: 10, vx: d * rnd(55, 95), vy: 110 + diff*90 }); break; }
     case 'wobble': { const bx = rnd(35, W - 35);   // spike ball swaying as it falls
@@ -670,7 +702,7 @@ function spawnFaller(diff) {
     case 'bouncer':   // hops along the ground a few times, then pops
       obs.push({ type:'bouncer', x: rnd(20, W - 34), y: -14, w: 14, h: 14, vy: 90, g: 380, vx: side() * rnd(25, 55), bounces: 3 }); break;
     case 'anvil':     // fast and heavy, with a warning mark first
-      obs.push({ type:'anvil', x: rnd(6, W - 28), y: -16, w: 22, h: 14, vy: 210 + diff*100, warn: 0.55 }); break;
+      obs.push({ type:'anvil', x: rnd(6, W - 28), y: -16, w: 22, h: 14, vy: 210 + diff*100, warn: 0.55 * D().warn }); break;
   }
 }
 
@@ -684,6 +716,10 @@ const ZONE_HAZARDS = [
   ['tumbleweed', 'tumbleweed', 'cactus', 'log', 'beam', 'storm'],   // Desert Sunset
   ['icicle', 'snowman', 'iceblock', 'spikes', 'beam', 'storm'],     // Frozen Fields
   ['fireball', 'flames', 'meteor', 'storm', 'crate', 'beam'],   // Lava Lands
+  ['snake', 'swinger', 'log', 'crate', 'beam', 'storm'],        // Jungle Run
+  ['jelly', 'crab', 'coral', 'spikes', 'beam', 'storm'],        // Deep Sea
+  ['laser', 'saucer', 'crate', 'spikes', 'beam', 'storm'],      // Space Station
+  ['tomb', 'ghost', 'hand', 'spikes', 'beam', 'storm'],         // Haunted Night
 ];
 function makeHazard(kind) {
   const ri = (a, b) => Math.round(rnd(a, b));
@@ -700,6 +736,29 @@ function makeHazard(kind) {
     case 'iceblock':   return { type:'iceblock', w: 16, h: 14, fast: 70 };
     case 'flames':     return { type:'flames', w: (2 + Math.floor(Math.random() * 2)) * 8, h: 14 };
     case 'fireball':   return { type:'fireball', w: 12, h: 12, fast: 40, hop: 38, hopRate: 3.5, hopT: rnd(0, 3) };
+    // ----- Jungle Run -----
+    case 'snake':      return { type:'snake', w: 28, h: 9, fast: 35 };                  // slithers in a little faster than the ground
+    case 'swinger': {  // a pod swinging side to side on a vine at torso height: slide under it, or time a jump over it
+      const bottom = GROUND - P.size * 0.6;
+      return { type:'swinger', w: 12, h: 14, y: bottom - 14, swayAmp: 22, swayRate: 3.2, swayT: rnd(0, 6) };
+    }
+    // ----- Deep Sea -----
+    case 'jelly':      return { type:'jelly', w: 14, h: 14, hop: 34, hopRate: 2.6, hopT: rnd(0, 3) };   // drifts up and down
+    case 'crab':       return { type:'crab', w: 16, h: 10, fast: 55, hop: 5, hopRate: 10 };              // scuttles in fast
+    case 'coral':      return { type:'coral', w: 14, h: ri(18, 26) };
+    // ----- Space Station -----
+    case 'laser':      return { type:'laser', w: 44, h: 8, blink: 1.6, age: rnd(0, 1.6) };   // on for half of every 1.6s: run through it while it's off
+    case 'saucer': {   // a UFO hovering at head height, bobbing a little: jumping into it hurts
+      const bottom = GROUND - P.size - 4 - rnd(0, Math.pow(jumpV(), 2) / 1400 * 0.35);
+      return { type:'saucer', w: 20, h: 10, y: bottom - 10, y0: bottom - 10, bob: 8, bobRate: 3, bobT: rnd(0, 6), fast: 30 };
+    }
+    // ----- Haunted Night -----
+    case 'tomb':       return { type:'tomb', w: 14, h: ri(20, 26) };
+    case 'ghost': {    // floats in at head height, bobbing; passes harmlessly over a running player
+      const bottom = GROUND - P.size - 4 - rnd(0, Math.pow(jumpV(), 2) / 1400 * 0.5);
+      return { type:'ghost', w: 14, h: 16, y: bottom - 16, y0: bottom - 16, bob: 10, bobRate: 2.4, bobT: rnd(0, 6), fast: 20 };
+    }
+    case 'hand':       return { type:'hand', w: 12, h: 0, maxH: 20, pop: 1.5, age: rnd(0, 1.5) };   // a zombie hand that pops up and sinks back
     case 'storm': {   // lightning ahead of you: warning line, a strike, then flames left burning on the track
       // The bolt itself is harmless (your character can't sidestep); the flames it ignites are what you jump.
       // It lands far enough ahead that the flames reach you with at least ~0.7s to react.
@@ -738,7 +797,7 @@ function strike(o) {
 function spawnRun() {
   const r = Math.random();
   const air = () => GROUND - 12 - rnd(10, 30);
-  if (r < 0.06 && P.hp < P.maxHp) { obs.push({ type:'heart', x: W + 10, y: air(), w: 12, h: 12 }); return; }
+  if (r < 0.06 * D().heal && P.hp < P.maxHp) { obs.push({ type:'heart', x: W + 10, y: air(), w: 12, h: 12 }); return; }
   if (r < 0.16) {
     // Star arc that traces a jump, so grabbing them feels like a good jump.
     const n = 4 + Math.floor(Math.random() * 2);
@@ -752,7 +811,7 @@ function spawnRun() {
     return;
   }
   // Birds start at ~10% of spawns after 10s and ramp to ~35% by 60s; never two in a row.
-  const birdChance = 0.10 + Math.min(Math.max(elapsed - 10, 0) / 50, 1) * 0.25;
+  const birdChance = 0.10 + Math.min(Math.max(elapsed - 10, 0) / 50, 1) * 0.25 + (hard ? 0.1 : 0);
   if (elapsed > 10 && !lastBird && Math.random() < birdChance) {
     lastBird = true;
     // Bird: flies just above a running player's head, so only a jump gets you hit.
@@ -766,7 +825,9 @@ function spawnRun() {
     return;
   }
   lastBird = false;
-  const pool = Math.random() < 0.3 ? COMMON_HAZARDS : ZONE_HAZARDS[zone % ZONE_HAZARDS.length];
+  // 30% of the time a plain hazard is used; the later zones skip the cactus, which would look out of place there.
+  const plain = zone % ZONE_HAZARDS.length >= 4 ? ['crate', 'spikes', 'log'] : COMMON_HAZARDS;
+  const pool = Math.random() < 0.3 ? plain : ZONE_HAZARDS[zone % ZONE_HAZARDS.length];
   let kind = pool[Math.floor(Math.random() * pool.length)];
   if (kind === lastKind) kind = pool[Math.floor(Math.random() * pool.length)];   // one re-roll to cut repeats
   if (kind === 'beam' && elapsed < 8) kind = 'cactus';                           // let players settle in first
@@ -804,7 +865,7 @@ function gravity(dt) {
 }
 
 function updateRunPlayer(dt) {
-  scrollSpeed = 110 + Math.min(elapsed, 90) * 2.2;
+  scrollSpeed = (110 + Math.min(elapsed, 90) * 2.2) * D().runSpeed;
   dist += scrollSpeed * dt;
   birdHint -= dt; zoneBanner -= dt; slideBuf -= dt; highHint -= dt;
   const z = Math.floor(elapsed / 25);
@@ -857,6 +918,13 @@ function updateIntro(dt) {
   }
 }
 
+// Lasers only hurt while they're on; a zombie hand only hurts once it has risen a bit. Everything else always does.
+function isLive(o) {
+  if (o.pop) return o.h >= 6;
+  if (o.blink) return (o.age % o.blink) < o.blink * 0.5;
+  return true;
+}
+
 // ---------- Update ----------
 function update(dt) {
   t += dt;
@@ -868,7 +936,7 @@ function update(dt) {
   if (state !== 'play') return;
   if (intro > 0) { updateIntro(dt); return; }
 
-  elapsed += dt; score += dt * 10;
+  elapsed += dt; score += dt * 10 * D().score;
   if (mode === 'run') updateRunPlayer(dt);
   else {
     const dir = (keys['arrowright']||keys['d'] ? 1 : 0) - (keys['arrowleft']||keys['a'] ? 1 : 0) || touchDir;
@@ -884,8 +952,8 @@ function update(dt) {
 
   spawnT -= dt;
   if (spawnT <= 0) {
-    if (mode === 'run') { spawnRun(); spawnT = Math.max(1.0, 1.8 - elapsed * 0.01) * rnd(.9, 1.35); }
-    else { spawn(); spawnT = Math.max(0.22, 0.85 - elapsed * 0.011) * rnd(.7, 1.3); }
+    if (mode === 'run') { spawnRun(); spawnT = Math.max(1.0, 1.8 - elapsed * 0.01) * rnd(.9, 1.35) * D().runSpawn; }
+    else { spawn(); spawnT = Math.max(0.22, 0.85 - elapsed * 0.011) * rnd(.7, 1.3) * D().spawn; }
   }
 
   const sliding = mode === 'run' && P.slide > 0;
@@ -902,8 +970,8 @@ function update(dt) {
     if (o.type === 'lightning') { o.life -= dt; if (o.life <= 0) { o.dead = true; o.gone = true; continue; } }
     if (mode !== 'run') {
       if (o.g) o.vy += o.g * dt;
-      o.y += o.vy * dt;
-      if (o.vx) o.x += o.vx * dt;
+      o.y += o.vy * dt * D().speed;
+      if (o.vx) o.x += o.vx * dt * D().speed;
       if (o.sway) { o.swayT += dt * o.swayRate; o.x = o.baseX + Math.sin(o.swayT) * o.sway; }
       if (o.bounces !== undefined) {   // bouncer: rebounds off walls and the ground, then pops
         if ((o.x < 0 && o.vx < 0) || (o.x + o.w > W && o.vx > 0)) o.vx = -o.vx;
@@ -915,6 +983,18 @@ function update(dt) {
       }
     } else {
       if (o.hop) { o.hopT = (o.hopT || 0) + dt * o.hopRate; o.y = GROUND - o.h - Math.abs(Math.sin(o.hopT)) * o.hop; }
+      if (o.swayAmp) {   // swings side to side around its scrolling position
+        o.swayT += dt * o.swayRate;
+        const off = Math.sin(o.swayT) * o.swayAmp;
+        o.x += off - (o.swayOff || 0); o.swayOff = off;
+      }
+      if (o.bob) { o.bobT += dt * o.bobRate; o.y = o.y0 + Math.sin(o.bobT) * o.bob; }          // floats up and down
+      if (o.blink) o.age += dt;                                                                 // lasers cycle on and off
+      if (o.pop) {                                                                              // zombie hand rises and sinks
+        o.age += dt;
+        o.h = Math.round(o.maxH * Math.max(0, Math.sin(o.age * 2 * Math.PI / o.pop)));
+        o.y = GROUND - o.h;
+      }
       if (o.type === 'meteor' && !o.landed) {
         o.y += 460 * dt;
         if (o.y >= GROUND - o.h) {
@@ -922,7 +1002,7 @@ function update(dt) {
         }
       }
     }
-    if (o.x < hb.x + hb.w && o.x + o.w > hb.x && o.y < hb.y + hb.h && o.y + o.h > hb.y) {
+    if (isLive(o) && o.x < hb.x + hb.w && o.x + o.w > hb.x && o.y < hb.y + hb.h && o.y + o.h > hb.y) {
       if (o.type === 'star') {
         if (mode === 'run') { combo++; const m = comboMult(); score += 20 * m; pop(o.x + 6, o.y - 4, '+' + 20 * m, '#ffd54f'); }
         else score += 50;
@@ -946,12 +1026,12 @@ function update(dt) {
           burst(P.x + P.size/2, P.y + P.size/2, '#4fc3f7', 14); pop(P.x + P.size/2, P.y - 8, 'SHIELD BROKE', '#4fc3f7'); o.dead = true;
         } else {
           combo = 0;
-          P.hp--; P.inv = P.c.iframes; shake = 6; flash = 1; sfx.hit();
+          P.hp--; P.inv = P.c.iframes * D().iframes; shake = 6; flash = 1; sfx.hit();
           burst(P.x + P.size/2, P.y + P.size/2, P.c.color || P.c.pal.b, 16); o.dead = true;
           if (P.hp <= 0) {
             state = 'over'; sfx.over(); overAt = t; touchHeld = false;
             const final = Math.floor(score);
-            if (final > best[mode]) { best[mode] = final; try { localStorage.setItem(BKEY[mode], best[mode]); } catch (e) {} }
+            if (final > best[bk(mode)]) { best[bk(mode)] = final; try { localStorage.setItem(BKEY[bk(mode)], best[bk(mode)]); } catch (e) {} }
           }
         }
       }
@@ -1003,18 +1083,53 @@ function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Ma
 
 // Run mode changes scenery every 25 seconds. Dodge mode always uses zone 0.
 const ZONES = [
-  { name: 'NIGHT PLAINS',  sky: ['#0b0b2e', '#3a1c5e'], ground: ['#2e7d32', '#66bb6a', '#1b5e20'] },
-  { name: 'DESERT SUNSET', sky: ['#3a1050', '#ff8a50'], ground: ['#a1662f', '#d9a066', '#6d4421'] },
-  { name: 'FROZEN FIELDS', sky: ['#0d2a4a', '#6fc3df'], ground: ['#78909c', '#eceff1', '#455a64'] },
-  { name: 'LAVA LANDS',    sky: ['#1a0505', '#c2410c'], ground: ['#4a2a2a', '#8d4a3a', '#2a1414'] },
+  { name: 'NIGHT PLAINS',  sky: ['#0b0b2e', '#3a1c5e'], ground: ['#2e7d32', '#66bb6a', '#1b5e20'], sil: '#2a1550' },
+  { name: 'DESERT SUNSET', sky: ['#3a1050', '#ff8a50'], ground: ['#a1662f', '#d9a066', '#6d4421'], sil: '#6b2a45' },
+  { name: 'FROZEN FIELDS', sky: ['#0d2a4a', '#6fc3df'], ground: ['#78909c', '#eceff1', '#455a64'], sil: '#2c6d94' },
+  { name: 'LAVA LANDS',    sky: ['#1a0505', '#c2410c'], ground: ['#4a2a2a', '#8d4a3a', '#2a1414'], sil: '#3a0d0d' },
+  { name: 'JUNGLE RUN',    sky: ['#0a2a1a', '#3d8b4e'], ground: ['#3e2f1c', '#6a8f3a', '#2a1f10'], sil: '#0d3a22' },
+  { name: 'DEEP SEA',      sky: ['#031a3a', '#1f7aa8'], ground: ['#c2a878', '#e6d3a3', '#8c7a52'], sil: '#0b3d63' },
+  { name: 'SPACE STATION', sky: ['#05030f', '#1a1440'], ground: ['#4a5568', '#718096', '#2d3748'], sil: '#241a55' },
+  { name: 'HAUNTED NIGHT', sky: ['#0a120f', '#2b3a2d'], ground: ['#2a2a35', '#4a4a5a', '#1a1a22'], sil: '#141c18' },
 ];
 
+// Background scenery for each zone, drawn as silhouettes that scroll slower than the ground (parallax).
+function pyramid(cx, baseY, w, h, color) {   // stepped triangle, built from 4px rows
+  for (let r = 0; r < h; r += 4) { const ww = Math.max(2, Math.round(w * (1 - r / h))); rect(cx - ww / 2, baseY - r - 4, ww, 4, color); }
+}
+function disc(cx, cy, r, color) {
+  for (let y = -r; y <= r; y += 2) { const hw = Math.round(Math.sqrt(r * r - y * y)); rect(cx - hw, cy + y, hw * 2, 2, color); }
+}
+function drawScenery(zi, off) {
+  const Z = ZONES[zi], T = 64, n0 = Math.floor(off / T), c = Z.sil;
+  if (zi === 6) { disc(240, 60, 22, '#3a2d7a'); rect(222, 58, 36, 3, '#241a55'); disc(40, 36, 6, '#4a3b8c'); }   // planet and a moon
+  if (zi === 7) { disc(250, 40, 14, '#cfd8c4'); disc(255, 36, 12, '#0a120f'); }                                  // a crescent moon
+  for (let i = -1; i <= W / T + 1; i++) {
+    const n = n0 + i, x = i * T - (off % T), cx = x + T / 2, hs = (((n * 2654435761) >>> 0) % 100) / 100;
+    switch (zi) {
+      case 0: pyramid(cx, GROUND, 56, 22 + hs * 22, c); break;                                                          // rolling hills
+      case 1: { const h = 26 + hs * 18; rect(x + 8, GROUND - h, 40, h, c); rect(x + 4, GROUND - h - 4, 48, 4, c); break; } // mesas
+      case 2: { const h = 34 + hs * 28; pyramid(cx, GROUND, 50, h, c); rect(cx - 4, GROUND - h, 8, 8, '#e1f5fe'); break; }   // snowy peaks
+      case 3: { const h = 40 + hs * 20; pyramid(cx, GROUND, 60, h, c); rect(cx - 6, GROUND - h - 2, 12, 4, '#ff6d00'); break; } // volcanoes
+      case 4: { const h = 30 + hs * 14; rect(cx - 3, GROUND - h, 6, h, c); rect(cx - 14, GROUND - h - 14, 28, 14, c); rect(cx - 10, GROUND - h - 22, 20, 8, c); break; } // trees
+      case 5: for (let k = 0; k < 3; k++) for (let y = 0; y < 30 + hs * 24; y += 6)                                      // swaying kelp
+                rect(cx - 8 + k * 8 + Math.round(Math.sin(t * 2 + y * 0.15 + k + n) * 2), GROUND - y - 6, 3, 6, c); break;
+      case 6: { const h = 30 + hs * 30; rect(cx - 6, GROUND - h, 12, h, c); rect(cx - 1, GROUND - h - 10, 2, 10, c);
+                if (Math.floor(t * 2 + n) % 2) rect(cx - 1, GROUND - h - 12, 2, 2, '#ff5252'); break; }                 // towers with blinking lights
+      case 7: rect(cx - 2, GROUND - 34, 4, 34, c); rect(cx - 12, GROUND - 28, 12, 3, c); rect(cx + 2, GROUND - 22, 10, 3, c);
+              rect(cx - 12, GROUND - 32, 3, 6, c); rect(cx + 8, GROUND - 26, 3, 6, c); rect(x + 44, GROUND - 12, 10, 12, c); break;   // dead trees and graves
+    }
+  }
+  if (zi === 5) for (let k = 0; k < 6; k++) rect((k * 53 + Math.floor(t * 20)) % W, GROUND - ((t * 18 + k * 37) % (GROUND - 20)), 2, 2, '#9fd8ee');   // rising bubbles
+}
+
 function drawBackground() {
-  const Z = ZONES[mode === 'run' ? zone % ZONES.length : 0];
+  const zi = mode === 'run' ? zone % ZONES.length : 0, Z = ZONES[zi];
   const g = ctx.createLinearGradient(0, 0, 0, GROUND);
   g.addColorStop(0, Z.sky[0]); g.addColorStop(1, Z.sky[1]);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, GROUND);
   stars.forEach(s => rect(s.x, s.y, s.z, s.z, s.z === 2 ? '#fff' : '#8888bb'));
+  if (mode === 'run') drawScenery(zi, dist * 0.3);
   rect(0, GROUND, W, H - GROUND, Z.ground[0]);
   rect(0, GROUND, W, 3, Z.ground[1]);
   const off = mode === 'run' ? dist : 0;
@@ -1052,6 +1167,71 @@ function drawObstacle(o) {
       ctx.lineWidth = lw; ctx.strokeStyle = col; trace(o.pts); o.forks.forEach(trace);
     });
     ctx.restore();
+    return;
+  }
+  // ----- Jungle Run -----
+  if (o.type === 'snake') {
+    for (let i = 0; i < 6; i++) rect(x + 5 + i * 4, y + 2 + Math.round(Math.sin(t * 9 + i) * 1.5), 4, 6, i % 2 ? '#2e7d32' : '#43a047');
+    rect(x, y + 1, 6, 7, '#2e7d32'); rect(x + 1, y + 2, 1, 1, '#fff'); rect(x - 2, y + 4, 2, 1, '#e53935');   // head, eye, tongue
+    return;
+  }
+  if (o.type === 'swinger') {   // vine from the top of the screen to a swinging pod
+    ctx.strokeStyle = '#8d6e4a'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(Math.round(o.x + 6 - (o.swayOff || 0)), 0); ctx.lineTo(x + 6, y); ctx.stroke();
+    rect(x + 2, y, 8, 14, '#7cb342'); rect(x, y + 3, 12, 8, '#7cb342'); rect(x + 3, y + 3, 3, 3, '#c5e1a5'); rect(x + 6, y + 9, 4, 3, '#558b2f');
+    return;
+  }
+  // ----- Deep Sea -----
+  if (o.type === 'jelly') {
+    rect(x + 2, y, 10, 8, '#f48fb1'); rect(x, y + 3, 14, 5, '#f48fb1'); rect(x + 3, y + 2, 3, 2, '#fce4ec');
+    for (let i = 0; i < 4; i++) rect(x + 1 + i * 4, y + 8, 2, 6 + Math.round(Math.sin(t * 6 + i) * 1.5), '#f8bbd0');
+    return;
+  }
+  if (o.type === 'crab') {
+    rect(x + 3, y + 3, 10, 6, '#e53935'); rect(x, y, 4, 4, '#e53935'); rect(x + 12, y, 4, 4, '#e53935');   // body and claws
+    rect(x + 5, y + 1, 2, 3, '#fff'); rect(x + 9, y + 1, 2, 3, '#fff'); rect(x + 6, y + 2, 1, 1, '#000'); rect(x + 10, y + 2, 1, 1, '#000');
+    for (let i = 0; i < 3; i++) rect(x + 2 + i * 4, y + 9, 2, 1 + (Math.floor(t * 12 + i) % 2), '#b71c1c');   // scuttling legs
+    return;
+  }
+  if (o.type === 'coral') {
+    rect(x + 5, y, 4, o.h, '#ff7043'); rect(x, y + 6, 6, 4, '#ff7043'); rect(x, y + 3, 3, 5, '#ff7043');
+    rect(x + 8, y + 10, 6, 4, '#ff7043'); rect(x + 11, y + 7, 3, 5, '#ff7043'); rect(x + 6, y + 1, 1, o.h - 3, '#ffab91');
+    return;
+  }
+  // ----- Space Station -----
+  if (o.type === 'laser') {
+    const on = isLive(o);
+    rect(x, y - 2, 4, o.h + 2, '#90a4ae'); rect(x + o.w - 4, y - 2, 4, o.h + 2, '#90a4ae');   // emitters
+    rect(x + 1, y - 3, 2, 2, on ? '#ff1744' : '#546e7a'); rect(x + o.w - 3, y - 3, 2, 2, on ? '#ff1744' : '#546e7a');
+    if (on) { rect(x + 4, y + 2, o.w - 8, 4, 'rgba(255,23,68,.35)'); rect(x + 4, y + 3, o.w - 8, 2, '#ff1744'); rect(x + 4, y + 3, o.w - 8, 1, '#ffcdd2'); }
+    else for (let xx = 4; xx < o.w - 4; xx += 6) rect(x + xx, y + 4, 2, 1, 'rgba(255,23,68,.5)');   // faint dotted line while it's off
+    return;
+  }
+  if (o.type === 'saucer') {
+    rect(x + 5, y, 10, 5, '#b3e5fc'); rect(x + 7, y + 1, 3, 2, '#e1f5fe');   // glass dome
+    rect(x, y + 4, o.w, 4, '#90a4ae'); rect(x + 3, y + 7, o.w - 6, 2, '#607d8b');
+    for (let i = 0; i < 4; i++) rect(x + 3 + i * 4, y + 5, 2, 2, (Math.floor(t * 6) + i) % 2 ? '#ffeb3b' : '#ff7043');   // blinking lights
+    return;
+  }
+  // ----- Haunted Night -----
+  if (o.type === 'tomb') {
+    rect(x + 1, y + 4, 12, o.h - 4, '#9e9e9e'); rect(x + 3, y + 1, 8, 4, '#9e9e9e'); rect(x + 5, y, 4, 2, '#9e9e9e');
+    rect(x + 6, y + 6, 2, 9, '#616161'); rect(x + 4, y + 8, 6, 2, '#616161'); rect(x + 1, y + o.h - 3, 12, 3, '#757575');   // cross and base
+    return;
+  }
+  if (o.type === 'ghost') {
+    const a = ctx.globalAlpha; ctx.globalAlpha = a * 0.8;   // see-through
+    rect(x + 2, y, 10, 14, '#e0f7fa'); rect(x, y + 3, 14, 10, '#e0f7fa');
+    for (let i = 0; i < 5; i++) rect(x + i * 3, y + 13 + (Math.floor(t * 8 + i) % 2), 3, 3, '#e0f7fa');   // wavy tail
+    rect(x + 4, y + 5, 2, 3, '#263238'); rect(x + 8, y + 5, 2, 3, '#263238'); rect(x + 6, y + 10, 2, 2, '#263238');
+    ctx.globalAlpha = a;
+    return;
+  }
+  if (o.type === 'hand') {
+    rect(x, GROUND - 2, 12, 2, '#4a3a2a');   // the dirt mound it comes out of
+    if (o.h < 2) return;
+    rect(x + 4, y + 6, 4, Math.max(0, o.h - 6), '#7cb342'); rect(x + 2, y + 2, 8, 6, '#7cb342');   // arm and palm
+    rect(x + 2, y, 2, 4, '#7cb342'); rect(x + 5, y - 1, 2, 5, '#7cb342'); rect(x + 8, y, 2, 4, '#7cb342'); rect(x + 1, y + 5, 2, 3, '#7cb342');   // fingers and thumb
     return;
   }
   if (o.type === 'boulder') {
@@ -1194,7 +1374,8 @@ function drawObstacle(o) {
 
 function drawHud() {
   text('SCORE ' + String(Math.floor(score)).padStart(5, '0'), 6, 5, 8);
-  text('BEST ' + String(best[mode]).padStart(5, '0'), W - 6, 5, 8, '#ffd54f', 'right');
+  text('BEST ' + String(best[bk(mode)]).padStart(5, '0'), W - 6, 5, 8, '#ffd54f', 'right');
+  if (hard) text('HARD', W / 2, 5, 8, '#ff5252', 'center');
   for (let i = 0; i < P.maxHp; i++) {
     const on = i < P.hp, x = 6 + i * 12;
     rect(x, 17, 4, 4, on ? '#ff5252' : '#3a3a4a'); rect(x+5, 17, 4, 4, on ? '#ff5252' : '#3a3a4a');
@@ -1218,7 +1399,7 @@ function drawSelect() {
   text('RETRO DODGE', W/2, 14, 20, '#ffd54f', 'center');
   text('CHOOSE YOUR FIGHTER', W/2, 42, 8, '#fff', 'center');
   text('< HOME', 6, 5, 8, '#9a9ac0');
-  text(mode === 'run' ? 'MODE: RUN' : 'MODE: DODGE', W - 6, 5, 8, '#ffd54f', 'right');
+  text((mode === 'run' ? 'MODE: RUN' : 'MODE: DODGE') + (hard ? ' - HARD' : ''), W - 6, 5, 8, hard ? '#ff5252' : '#ffd54f', 'right');
   const w0 = winStart();
   for (let v = 0; v < Math.min(4, roster.length); v++) {
     const i = w0 + v, c = roster[i], x = cardX(v), on = i === sel;
@@ -1337,8 +1518,9 @@ function drawOver() {
   ctx.globalAlpha = .65; rect(0, 0, W, H, '#000'); ctx.globalAlpha = 1;
   text('GAME OVER', W/2, 60, 24, '#ff5252', 'center');
   text('SCORE ' + Math.floor(score), W/2, 108, 12, '#fff', 'center');
-  const newBest = Math.floor(score) >= best[mode] && best[mode] > 0;
-  text(newBest ? 'NEW BEST!' : 'BEST ' + best[mode], W/2, 128, 10, '#ffd54f', 'center');
+  const newBest = Math.floor(score) >= best[bk(mode)] && best[bk(mode)] > 0;
+  text(newBest ? 'NEW BEST!' : 'BEST ' + best[bk(mode)], W/2, 128, 10, '#ffd54f', 'center');
+  if (hard) text('HARD MODE', W/2, 142, 7, '#ff5252', 'center');
   drawSprite(P.c.map, P.c.pal, W/2 - 16, 150, 4);
   if (Math.floor(t * 2) % 2) text('ENTER / TAP: RETRY', W/2, 188, 10, '#fff', 'center');
   text('ESC: CHANGE CHARACTER', W/2, 203, 8, '#9a9ac0', 'center');
@@ -1370,6 +1552,8 @@ function drawHome() {
   drawHomeTitle();
   ctx.globalAlpha = clamp01((homeT - 0.7) / 0.3);
   text('PICK A GAME', W/2, 52, 10, '#fff', 'center');
+  uiButton(DIFF_N, 'NORMAL', !hard, '#ffd54f', 7);
+  uiButton(DIFF_H, 'HARD (H)', hard, '#ff5252', 7);
   ctx.globalAlpha = 1;
   for (let i = 0; i < 2; i++) {
     const b = BTN(i), on = i === homeSel, info = HOME_INFO[i];
@@ -1399,8 +1583,8 @@ function drawHome() {
     ctx.restore();
   }
   ctx.globalAlpha = clamp01((homeT - 0.9) / 0.3);   // best scores, Avatar Maker button and footer fade in last
-  text('BEST ' + best.dodge, BTN(0).x + 70, BTN(0).y + BTN(0).h + 6, 7, '#ffd54f', 'center');
-  text('BEST ' + best.run,   BTN(1).x + 70, BTN(1).y + BTN(1).h + 6, 7, '#ffd54f', 'center');
+  text('BEST ' + best[bk('dodge')], BTN(0).x + 70, BTN(0).y + BTN(0).h + 6, 7, '#ffd54f', 'center');
+  text('BEST ' + best[bk('run')],   BTN(1).x + 70, BTN(1).y + BTN(1).h + 6, 7, '#ffd54f', 'center');
   const av = AV_BTN, avOn = homeSel === 2;
   rect(av.x, av.y, av.w, av.h, avOn ? '#2a2a5a' : '#15152e');
   const avBorder = avOn ? (Math.floor(t*4)%2 ? '#ffd54f' : '#fff') : '#33334d';
