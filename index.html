@@ -300,6 +300,17 @@ const THEMES = [
     arp:   [81,0,0,84,0,0,88,0, 83,0,0,86,0,0,89,0],
     bass:  [33,0,0,0,40,0,0,0, 35,0,0,0,42,0,0,0],
     drums: 'k...h...k..h..sh' },
+  // Theme 17: Pirate Harbor, the fifteenth stage. A swaggering sea shanty: a bouncy major-minor lead over a rolling bass, with a loose swing. 16 steps.
+  { name: 'Pirate Harbor', bpm: 120, swing: 0.12, wave: 'square', leadVol: 0.8, vol: 0.95,
+    lead:  [69,0,72,0,76,0,74,72, 69,0,67,0,64,0,0,0],
+    bass:  [33,0,40,0,33,0,40,0, 38,0,45,0,38,0,45,0],
+    drums: 'k..hs.hhk..hs.h.' },
+  // Theme 18: Asteroid Belt, the sixteenth stage. Driving space-rock: a bright sawtooth lead, a racing high arpeggio and a pounding bass. 16 steps.
+  { name: 'Asteroid Belt', bpm: 150, wave: 'sawtooth', leadVol: 0.5, vol: 0.9,
+    lead:  [72,0,75,0,79,0,75,0, 72,0,74,0,77,0,74,0],
+    arp:   [84,87,91,87,84,87,91,87, 86,89,93,89,86,89,93,89],
+    bass:  [36,36,0,36,36,0,36,0, 34,34,0,34,34,0,34,0],
+    drums: 'k.h.k.hhk.h.k.hs' },
 ];
 const music = { on: false, theme: -1, step: 0, next: 0, timer: null, tempoMul: 1 };   // tempoMul: boss themes speed up as the boss is hurt
 let noiseBuf = null;
@@ -401,7 +412,7 @@ function musicStart(theme, delay) {
 // The menus play theme 0 (Night Plains, the first level's music), so it carries straight on into the first stage.
 // Theme 9 is a slower, jazzier alternative that is currently unused: set MENU_THEME to 9 to bring it back.
 const MENU_THEME = 0, BOSS_THEME = 10;
-const STAGE_THEME = [0, 1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14, 15, 16];   // which music theme each stage plays (8 and 10 are the boss themes, 9 the unused menu theme)
+const STAGE_THEME = [0, 1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14, 15, 16, 17, 18];   // which music theme each stage plays (8 and 10 are the boss themes, 9 the unused menu theme)
 function syncMusic() {
   const menu = state === 'home' || state === 'select' || state === 'create' || state === 'packs';
   // In a boss fight the boss theme takes over from the stage theme (the Overlord has its own, theme 8).
@@ -945,6 +956,8 @@ const FALLERS = [
   ['thundercloud', 0, 2], ['twister', 0, 2], ['spikeballoon', 0, 1.5],
   ['gear', 0, 2], ['piston', 0, 2], ['cuckoo', 0, 1.5],
   ['shroom', 0, 2], ['sporepuff', 0, 2], ['thornvine', 0, 1.5],
+  ['cannonball', 0, 2], ['barrel', 0, 2], ['parrot', 0, 1.5],
+  ['asteroid', 0, 2], ['martian', 0, 2], ['satellite', 0, 1.5],
 ];
 // Dodge stages reuse the Run zones' scenery, colors and music; a stage ends when its boss is beaten (see STAGE_LEN).
 // Each stage only drops hazards from its own list.
@@ -963,6 +976,8 @@ const DODGE_STAGES = [
   ['thundercloud', 'twister', 'spikeballoon', 'comet', 'bolt', 'curtain', 'wobble'], // Cloud Kingdom
   ['gear', 'piston', 'cuckoo', 'boulder', 'bolt', 'curtain', 'anvil'],              // Clockwork Tower
   ['shroom', 'sporepuff', 'thornvine', 'comet', 'bolt', 'curtain', 'wobble'],       // Glowshroom Forest
+  ['cannonball', 'barrel', 'parrot', 'boulder', 'bolt', 'curtain', 'anvil'],        // Pirate Harbor
+  ['asteroid', 'martian', 'satellite', 'comet', 'bolt', 'curtain', 'wobble'],        // Asteroid Belt (space)
 ];
 function pickWeighted(list) {
   let r = Math.random() * list.reduce((a, f) => a + f[2], 0);
@@ -1085,6 +1100,20 @@ function spawnFaller(diff, forceKind) {
       obs.push({ type:'sporepuff', w: 14, h: 14, baseX: bx, x: bx, y: -14, vy: 40 + diff*30, sway: rnd(26, 50), swayRate: rnd(1.4, 2.2), swayT: rnd(0, 6) }); break; }
     case 'thornvine': // Forest: a thorny vine whips down after a short warning
       obs.push({ type:'thornvine', w: 8, h: 26, x: rnd(4, W - 12), y: -26, vy: 220 + diff*100, warn: 0.5 * D().warn }); break;
+    case 'cannonball': { // Harbor: a cannonball lobbed in on a steep diagonal
+      const d = side();
+      obs.push({ type:'cannonball', w: 10, h: 10, x: d > 0 ? rnd(-20, W * 0.5) : rnd(W * 0.5, W + 10), y: -10, vx: d * rnd(30, 70), vy: 150 + diff*80 }); break; }
+    case 'barrel':    // Harbor: a rolling barrel that bounces
+      obs.push({ type:'barrel', w: 14, h: 14, x: rnd(20, W - 34), y: -14, vy: 100, g: 380, vx: side() * rnd(25, 55), bounces: 3 }); break;
+    case 'parrot': { const bx = rnd(30, W - 30);   // Harbor: a parrot swooping side to side
+      obs.push({ type:'parrot', w: 14, h: 12, baseX: bx, x: bx, y: -12, vy: 105 + diff*70, sway: rnd(26, 50), swayRate: rnd(3.5, 5), swayT: rnd(0, 6) }); break; }
+    case 'asteroid': {  // Space: a tumbling asteroid on a diagonal
+      const d = side();
+      obs.push({ type:'asteroid', w: 16, h: 16, x: d > 0 ? rnd(-30, W * 0.5) : rnd(W * 0.5, W + 10), y: -16, vx: d * rnd(30, 70), vy: 110 + diff*80 }); break; }
+    case 'martian':   // Space: a hopping green alien
+      obs.push({ type:'martian', w: 12, h: 14, x: rnd(20, W - 32), y: -14, vy: 100, g: 380, vx: side() * rnd(25, 55), bounces: 3 }); break;
+    case 'satellite': { const bx = rnd(30, W - 30);   // Space: a broken satellite drifting down
+      obs.push({ type:'satellite', w: 20, h: 10, baseX: bx, x: bx, y: -10, vy: 50 + diff*40, sway: rnd(14, 32), swayRate: rnd(1.2, 2), swayT: rnd(0, 6) }); break; }
     case 'anvil':     // fast and heavy, with a warning mark first
       obs.push({ type:'anvil', x: rnd(6, W - 28), y: -16, w: 22, h: 14, vy: 210 + diff*100, warn: 0.55 * D().warn }); break;
   }
@@ -1110,6 +1139,8 @@ const ZONE_HAZARDS = [
   ['twister', 'spikeballoon', 'thundercloud', 'spikes', 'beam', 'storm'],   // Cloud Kingdom
   ['gear', 'piston', 'cuckoo', 'spikes', 'beam', 'storm'],                  // Clockwork Tower
   ['shroom', 'sporepuff', 'thornvine', 'spikes', 'beam', 'storm'],          // Glowshroom Forest
+  ['cannonball', 'barrel', 'parrot', 'spikes', 'beam', 'storm'],            // Pirate Harbor
+  ['asteroid', 'martian', 'satellite', 'spikes', 'beam', 'storm'],          // Asteroid Belt (space)
 ];
 // More obstacles, shared across stages (Dodge's row of falling spikes is Run's pop-up spikes)
 [[0, 'sawblade', 'arrow'], [1, 'bomb', 'spikelet'], [2, 'arrow'], [3, 'sawblade', 'spikelet'], [4, 'bomb', 'arrow'], [5, 'arrow'],
@@ -1177,6 +1208,20 @@ function makeHazard(kind) {
       return { type:'arrow', dir: -1, w: 20, h: 5, y: bottom - 5, fast: 90 };
     }
     case 'popspikes':  return { type:'popspikes', w: 18, h: 0, maxH: 14, pop: 1.4, age: rnd(0, 1.4) };   // spikes that pop up and sink back
+    // ----- Asteroid Belt -----
+    case 'asteroid':   return { type:'asteroid', w: 16, h: 16, fast: 50 };                                  // a rock tumbling in fast
+    case 'martian':    return { type:'martian', w: 12, h: 14, fast: 30, hop: 22, hopRate: 4, hopT: rnd(0, 3) };
+    case 'satellite': {   // drifts in at head height, bobbing
+      const bottom = GROUND - P.size - 4 - rnd(0, Math.pow(jumpV(), 2) / 1400 * 0.4);
+      return { type:'satellite', w: 20, h: 10, y: bottom - 10, y0: bottom - 10, bob: 6, bobRate: 2.6, bobT: rnd(0, 6), fast: 25 };
+    }
+    // ----- Pirate Harbor -----
+    case 'cannonball': return { type:'cannonball', w: 10, h: 10, fast: 60 };                              // rolls in fast
+    case 'barrel':     return { type:'barrel', w: 14, h: ri(16, 22) };
+    case 'parrot': {   // swoops in at head height
+      const bottom = GROUND - P.size - 4 - rnd(0, Math.pow(jumpV(), 2) / 1400 * 0.4);
+      return { type:'parrot', w: 14, h: 12, y: bottom - 12, y0: bottom - 12, bob: 8, bobRate: 4, bobT: rnd(0, 6), fast: 35 };
+    }
     // ----- Glowshroom Forest -----
     case 'shroom':     return { type:'shroom', w: 14, h: ri(14, 22) };
     case 'thornvine':  return { type:'thornvine', w: 14, h: 0, maxH: 22, pop: 1.6, age: rnd(0, 1.6) };    // thorns that whip up and sink back
@@ -1369,10 +1414,10 @@ function isLive(o) {
 }
 
 // ---------- Bosses ----------
-// Every stage ends with a boss. All fourteen share one body shape with their own colors, headgear and attacks.
+// Every stage ends with a boss. All sixteen share one body shape with their own colors, headgear and attacks.
 // Stomp its head to hurt it (see startBoss for hit points). Dodge: it shoots, then dives and sits dazed on the ground.
 // Run: it shoots, then charges at you along the ground. Either way, land on top of it to deal damage.
-// After the fourteenth boss, a story cutscene leads into the final boss, THE OVERLORD (bigger, three phases).
+// After the sixteenth boss, a story cutscene leads into the final boss, THE OVERLORD (bigger, three phases).
 const BOSS_BASE = [
   '..........',
   '.kbbbbbbk.',
@@ -1400,6 +1445,8 @@ const BOSSES = [   // acc = the top row (horns, ears, crown...); row6 = optional
   { name: 'STORM ROC',     acc: '..a.aa.a..', row6: 'aabbbbbbaa', pal: { b: '#90caf9', k: '#1a237e', e: '#ffee58', m: '#ffee58', a: '#ffd54f' } },
   { name: 'CLOCK TITAN',   acc: 'aa......aa', row6: 'aabbbbbbaa', pal: { b: '#b08d57', k: '#3e2c10', e: '#ff7043', m: '#4e342e', a: '#ffd54f' } },
   { name: 'SPORE LORD',    acc: '.aaaaaaaa.', pal: { b: '#aed581', k: '#33691e', e: '#ff4081', m: '#fff59d', a: '#f06292' } },
+  { name: 'CAPTAIN CRIMSON', acc: 'aaaaaaaaaa', pal: { b: '#c62828', k: '#2b0a0a', e: '#ffffff', m: '#ffd54f', a: '#212121' } },
+  { name: 'STAR EATER',    acc: '.a.a..a.a.', pal: { b: '#37474f', k: '#000000', e: '#ffeb3b', m: '#ff4081', a: '#80d8ff' } },
 ];
 BOSSES.forEach(d => { d.map = BOSS_BASE.slice(); d.map[0] = d.acc; if (d.row6) d.map[6] = d.row6; });
 // The final boss: purple, crowned, glaring red eyes and a wide grin. It is drawn at 40px instead of 30px.
@@ -1412,9 +1459,9 @@ const WHITE_PAL = { b: '#fff', k: '#fff', e: '#fff', m: '#fff', a: '#fff' };
 const STAGE_LEN = { dodge: 50, run: 40 };   // seconds of regular play in a stage before its boss arrives
 // What each boss throws, by stage (Dodge sends these falling; Run sends them along the ground)
 const BOSS_SHOTS_DODGE = [['rock', 'comet', 'boulder'], ['cactus', 'tumble', 'rock'], ['icicle', 'snowman'], ['fireball', 'meteor'],
-                          ['coconut', 'crate'], ['jelly', 'anchor'], ['saucer', 'comet'], ['ghost', 'bat', 'pumpkin'], ['drone', 'hovercar', 'barrier'], ['gumdrop', 'candycane', 'donut'], ['crystal', 'geode', 'minecart'], ['thundercloud', 'twister', 'spikeballoon'], ['gear', 'piston', 'cuckoo'], ['shroom', 'sporepuff', 'thornvine']];
+                          ['coconut', 'crate'], ['jelly', 'anchor'], ['saucer', 'comet'], ['ghost', 'bat', 'pumpkin'], ['drone', 'hovercar', 'barrier'], ['gumdrop', 'candycane', 'donut'], ['crystal', 'geode', 'minecart'], ['thundercloud', 'twister', 'spikeballoon'], ['gear', 'piston', 'cuckoo'], ['shroom', 'sporepuff', 'thornvine'], ['cannonball', 'barrel', 'parrot'], ['asteroid', 'martian', 'satellite']];
 const BOSS_SHOTS_RUN = [['cactus', 'crate', 'spikes', 'log'], ['tumbleweed', 'cactus', 'log'], ['icicle', 'snowman', 'iceblock'], ['fireball', 'flames', 'crate'],
-                        ['snake', 'log', 'crate'], ['jelly', 'crab', 'coral'], ['saucer', 'crate', 'spikes'], ['tomb', 'ghost', 'spikes'], ['hovercar', 'barrier', 'spikes'], ['gumdrop', 'candycane', 'donut'], ['crystal', 'geode', 'minecart'], ['twister', 'spikeballoon', 'thundercloud'], ['gear', 'piston', 'cuckoo'], ['shroom', 'sporepuff', 'thornvine']];
+                        ['snake', 'log', 'crate'], ['jelly', 'crab', 'coral'], ['saucer', 'crate', 'spikes'], ['tomb', 'ghost', 'spikes'], ['hovercar', 'barrier', 'spikes'], ['gumdrop', 'candycane', 'donut'], ['crystal', 'geode', 'minecart'], ['twister', 'spikeballoon', 'thundercloud'], ['gear', 'piston', 'cuckoo'], ['shroom', 'sporepuff', 'thornvine'], ['cannonball', 'barrel', 'parrot'], ['asteroid', 'martian', 'satellite']];
 // The Overlord throws everything the guardians did
 const ALL_SHOTS_DODGE = [...new Set(BOSS_SHOTS_DODGE.flat())], ALL_SHOTS_RUN = [...new Set(BOSS_SHOTS_RUN.flat())];
 
@@ -1517,7 +1564,7 @@ function bossDefeated() {
   boss = null;
   if (wasFinal) { obs = []; finaleDone = true; arena = false; startCutscene('post'); return; }   // the ending
   obs.push(mode === 'run' ? { type:'heart', x: W + 10, y: GROUND - 30, w: 12, h: 12 } : { type:'heart', x: W / 2 - 6, y: -12, w: 12, h: 12, vy: 70 });   // a heart for winning
-  if (!finaleDone && zone % BOSSES.length === BOSSES.length - 1) { startCutscene('pre'); return; }   // all fourteen guardians are down: the story moves on
+  if (!finaleDone && zone % BOSSES.length === BOSSES.length - 1) { startCutscene('pre'); return; }   // all sixteen guardians are down: the story moves on
   phase = 'stage'; stageT = 0; spawnT = 2.0;
   zone++; zoneBanner = 2.4; score += 100;           // on to the next themed stage
 }
@@ -1651,7 +1698,7 @@ function drawBoss() {
 // ENTER / SPACE / a tap advances the text (the first press finishes the line); ESC or SKIP jumps to the end of the scene.
 const CUT_LINES = {
   pre: [
-    { who: '', text: 'THE FOURTEEN GUARDIANS HAVE FALLEN...' },
+    { who: '', text: 'THE SIXTEEN GUARDIANS HAVE FALLEN...' },
     { who: 'OVERLORD', text: 'WELL DONE, TINY HERO.' },
     { who: 'OVERLORD', text: 'BUT IT WAS I WHO SENT THEM.' },
     { who: 'HERO', text: "THEN I'LL STOP YOU TOO!" },
@@ -1695,9 +1742,9 @@ function drawCutscene() {
   if (post) { ctx.globalAlpha = Math.min(1, (i + 1) / lines.length) * 0.55; rect(0, 0, W, CUT_GROUND, '#ff8a50'); ctx.globalAlpha = 1; }
   stars.forEach(s => { if (s.y < CUT_GROUND - 6) rect(s.x, s.y, s.z, s.z, s.z === 2 ? '#fff' : '#8888bb'); });
   rect(0, CUT_GROUND, W, 24, post ? '#3a2a4a' : '#1a0f26'); rect(0, CUT_GROUND, W, 3, post ? '#6a4a8a' : '#3a1f4a');
-  if (!post) {                                           // the fourteen guardians you beat, lined up along the top
+  if (!post) {                                           // the sixteen guardians you beat, lined up along the top
     ctx.globalAlpha = i === 0 ? 1 : 0.35;
-    for (let n = 0; n < BOSSES.length; n++) drawSpriteN(BOSSES[n].map, BOSSES[n].pal, 12 + n * 21, 20, 1);
+    for (let n = 0; n < BOSSES.length; n++) drawSpriteN(BOSSES[n].map, BOSSES[n].pal, 12 + n * 19, 20, 1);
     ctx.globalAlpha = 1;
   }
   const hop = post && i >= 1 ? Math.abs(Math.sin(cut.t * 5)) * 8 : 0;   // the hero does a victory hop afterwards
@@ -1968,7 +2015,7 @@ function text(str, x, y, size=8, color='#fff', align='left', shadow=true) {
 function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); }
 
 // Each stage / zone has its own scenery, colors and music; the next one begins when its boss is beaten.
-const NZONES = 14;   // the normal themed zones; ZONES has one more entry, the final arena
+const NZONES = 16;   // the normal themed zones; ZONES has one more entry, the final arena
 const ZONES = [
   { name: 'NIGHT PLAINS',  sky: ['#0b0b2e', '#3a1c5e'], ground: ['#2e7d32', '#66bb6a', '#1b5e20'], sil: '#2a1550' },
   { name: 'DESERT SUNSET', sky: ['#3a1050', '#ff8a50'], ground: ['#a1662f', '#d9a066', '#6d4421'], sil: '#6b2a45' },
@@ -1984,7 +2031,9 @@ const ZONES = [
   { name: 'CLOUD KINGDOM', sky: ['#4fc3f7', '#e1f5fe'], ground: ['#cfd8dc', '#ffffff', '#90a4ae'], sil: '#b3e5fc' },
   { name: 'CLOCKWORK TOWER', sky: ['#2b1b0e', '#a8672f'], ground: ['#6d4c2f', '#b08d57', '#3e2c10'], sil: '#3e2410' },
   { name: 'GLOWSHROOM FOREST', sky: ['#06140f', '#1d4a33'], ground: ['#2a1f3d', '#4a3a6a', '#17102a'], sil: '#12331f' },
-  { name: 'FINAL BATTLE',  sky: ['#0a0010', '#4a0a2a'], ground: ['#2a1030', '#5a2060', '#150818'], sil: '#1a0a20' },   // the Overlord's arena (index 14)
+  { name: 'PIRATE HARBOR', sky: ['#1a2a5a', '#ff9a5a'], ground: ['#6d4c2f', '#a1783f', '#3e2a14'], sil: '#0f1b3a' },
+  { name: 'ASTEROID BELT', sky: ['#0a0220', '#6a1f7a'], ground: ['#3a3550', '#6a6490', '#1f1b33'], sil: '#2a1450' },
+  { name: 'FINAL BATTLE',  sky: ['#0a0010', '#4a0a2a'], ground: ['#2a1030', '#5a2060', '#150818'], sil: '#1a0a20' },   // the Overlord's arena (index 16)
 ];
 
 // Background scenery for each zone, drawn as silhouettes that scroll slower than the ground (parallax).
@@ -1997,7 +2046,8 @@ function disc(cx, cy, r, color) {
 function drawScenery(zi, off) {
   const Z = ZONES[zi], T = 64, n0 = Math.floor(off / T), c = Z.sil;
   if (zi === 6) { disc(240, 60, 22, '#3a2d7a'); rect(222, 58, 36, 3, '#241a55'); disc(40, 36, 6, '#4a3b8c'); }   // planet and a moon
-  if (zi === 7) { disc(250, 40, 14, '#cfd8c4'); disc(255, 36, 12, '#0a120f'); }                                  // a crescent moon
+  if (zi === 7) { disc(250, 40, 14, '#cfd8c4'); disc(255, 36, 12, '#0a120f'); }
+  if (zi === 15) { disc(70, 64, 26, '#5a2a8a'); disc(62, 58, 8, '#7a4ab0'); rect(36, 62, 68, 3, '#c28aff'); rect(44, 66, 52, 2, '#9a64d0'); disc(260, 34, 5, '#ff80ab'); }   // a ringed planet and a pink moon                                  // a crescent moon
   for (let i = -1; i <= W / T + 1; i++) {
     const n = n0 + i, x = i * T - (off % T), cx = x + T / 2, hs = (((n * 2654435761) >>> 0) % 100) / 100;
     switch (zi) {
@@ -2027,7 +2077,13 @@ function drawScenery(zi, off) {
       case 13: { const h = 18 + hs * 22, r = 10 + Math.floor(hs * 6), glow = Math.floor(t * 2 + n) % 2;                // giant glowing mushrooms
                 rect(cx - 3, GROUND - h, 6, h, c); disc(cx, GROUND - h, r, c); rect(cx - r, GROUND - h, r * 2, 4, c);
                 rect(cx - 5, GROUND - h - r + 4, 3, 3, glow ? '#69f0ae' : '#00e5ff'); rect(cx + 3, GROUND - h - r + 8, 3, 3, glow ? '#00e5ff' : '#69f0ae'); break; }
-      case 14: { const h = 50 + hs * 30; pyramid(cx, GROUND, 26, h, c); if (Math.floor(t * 3 + n) % 2) rect(cx - 1, GROUND - h - 2, 2, 2, '#ff1744'); break; }   // dark spires with red lights
+      case 14: { const h = 40 + hs * 26, sway = Math.round(Math.sin(t * 1.5 + n) * 1);                                 // ships' masts and sails
+                rect(cx - 1, GROUND - h, 2, h, c); rect(cx + 1, GROUND - h + 4, 14 + sway, Math.round(h * 0.5), c); rect(cx - 14, GROUND - h + 8, 13, Math.round(h * 0.4), c);
+                rect(cx - 1, GROUND - h - 4, 6, 3, c); rect(cx - 16, GROUND - 6, 34, 6, c); break; }
+      case 15: { const cy = 30 + hs * 70, r = 6 + Math.floor(hs * 9), dr = Math.round(Math.sin(t * 0.7 + n * 2) * 3);   // asteroids floating in the sky
+                disc(cx + dr, cy, r, c); rect(cx + dr - 2, cy - 2, 3, 2, '#14082a'); rect(cx + dr + 2, cy + 2, 2, 2, '#14082a');
+                if (hs > 0.5) rect(cx - 14, GROUND - 10 - hs * 6, 28, 10 + hs * 6, c); break; }                              // and low rocky outcrops
+      case 16: { const h = 50 + hs * 30; pyramid(cx, GROUND, 26, h, c); if (Math.floor(t * 3 + n) % 2) rect(cx - 1, GROUND - h - 2, 2, 2, '#ff1744'); break; }   // dark spires with red lights
       case 7: rect(cx - 2, GROUND - 34, 4, 34, c); rect(cx - 12, GROUND - 28, 12, 3, c); rect(cx + 2, GROUND - 22, 10, 3, c);
               rect(cx - 12, GROUND - 32, 3, 6, c); rect(cx + 8, GROUND - 26, 3, 6, c); rect(x + 44, GROUND - 12, 10, 12, c); break;   // dead trees and graves
     }
@@ -2124,6 +2180,42 @@ function drawObstacle(o) {
   }
   if (o.type === 'popspikes') {
     for (let i = 0; i < 3; i++) { rect(x + i * 6 + 2, y, 2, o.h, '#eceff1'); rect(x + i * 6 + 1, y + Math.floor(o.h / 2), 4, Math.ceil(o.h / 2), '#b0bec5'); rect(x + i * 6, y + o.h - 2, 6, 2, '#78909c'); }
+    return;
+  }
+  // ----- Asteroid Belt -----
+  if (o.type === 'asteroid') {   // a lumpy grey-brown rock with craters
+    rect(x + 3, y, 10, 16, '#8d7b6a'); rect(x, y + 3, 16, 10, '#8d7b6a'); rect(x + 2, y + 2, 12, 12, '#a39482');
+    rect(x + 4, y + 4, 3, 3, '#6b5d4e'); rect(x + 10, y + 8, 3, 3, '#6b5d4e'); rect(x + 5, y + 10, 2, 2, '#6b5d4e');
+    return;
+  }
+  if (o.type === 'martian') {
+    const f = Math.floor(t * 8) % 2;
+    rect(x + 2, y + 2, 8, 8, '#76ff03'); rect(x + 1, y + 3, 10, 5, '#76ff03'); rect(x + 3, y + 4, 2, 3, '#000'); rect(x + 7, y + 4, 2, 3, '#000');   // head and big eyes
+    rect(x + 5, y, 2, 2, '#76ff03'); rect(x + 4, y - 1 + f, 1, 1, '#ff4081'); rect(x + 7, y - 1 + f, 1, 1, '#ff4081');                              // antennae
+    rect(x + 3, y + 10, 2, 4, '#64dd17'); rect(x + 7, y + 10, 2, 4, '#64dd17');
+    return;
+  }
+  if (o.type === 'satellite') {
+    rect(x + 8, y + 2, 4, 6, '#b0bec5'); rect(x, y + 1, 7, 7, '#1565c0'); rect(x + 13, y + 1, 7, 7, '#1565c0');   // body and two solar panels
+    rect(x + 1, y + 2, 5, 1, '#64b5f6'); rect(x + 14, y + 2, 5, 1, '#64b5f6'); rect(x + 9, y - 1, 2, 3, '#eceff1');
+    if (Math.floor(t * 4) % 2) rect(x + 9, y + 4, 2, 2, '#ff1744');                                              // a blinking light
+    return;
+  }
+  // ----- Pirate Harbor -----
+  if (o.type === 'cannonball') {
+    rect(x + 2, y, 6, 10, '#37474f'); rect(x, y + 2, 10, 6, '#37474f'); rect(x + 2, y + 2, 3, 3, '#78909c');
+    if (Math.floor(t * 12) % 2) rect(x + 4, y - 2, 2, 2, '#ffb300');                                  // a glint of the lit fuse
+    return;
+  }
+  if (o.type === 'barrel') {
+    const hh = o.h;
+    rect(x + 1, y, 12, hh, '#8d6e63'); rect(x, y + 2, 14, hh - 4, '#8d6e63'); rect(x, y + 3, 14, 2, '#3e2723'); rect(x, y + hh - 5, 14, 2, '#3e2723'); rect(x + 4, y + 2, 2, hh - 4, '#a1887f');
+    return;
+  }
+  if (o.type === 'parrot') {
+    const f = Math.floor(t * 12) % 2;
+    rect(x + 3, y + 3, 8, 6, '#e53935'); rect(x + 10, y + 2, 4, 4, '#e53935'); rect(x + 13, y + 3, 2, 2, '#ffd54f'); rect(x + 11, y + 3, 1, 1, '#fff');   // body, head, beak, eye
+    rect(x, y + 7, 4, 3, '#43a047'); rect(x + 4, y + (f ? 0 : 5), 5, 3, '#1e88e5');                                                                 // tail and flapping wing
     return;
   }
   // ----- Glowshroom Forest -----
@@ -2696,7 +2788,7 @@ function drawHomeTitle() {
 
 const BTN = i => ({ x: 20 + i * 160, y: 82, w: 140, h: 104 });
 const HOME_INFO = [
-  { name: 'DODGE', lines: ['MOVE + DOUBLE JUMP', 'DODGE 14 THEMED STAGES'] },
+  { name: 'DODGE', lines: ['MOVE + DOUBLE JUMP', 'DODGE 16 THEMED STAGES'] },
   { name: 'RUN',   lines: ['AUTO-RUN: DOUBLE JUMP + SLIDE', 'STOMP BIRDS, GRAB POWER-UPS'] },
 ];
 function drawHome() {
