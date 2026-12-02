@@ -135,6 +135,13 @@ function drawSprite(map, pal, x, y, s) {
     ctx.fillStyle = pal[ch];
     ctx.fillRect(Math.round(x + c*s), Math.round(y + r*s), s, s);
   }
+  const hat = pal._hat;                          // themed skins can add headgear drawn above the sprite
+  if (hat) for (let r = 0; r < hat.rows.length; r++) for (let c = 0; c < 8; c++) {
+    const ch = hat.rows[r][c];
+    if (ch === '.') continue;
+    ctx.fillStyle = hat.c[ch];
+    ctx.fillRect(Math.round(x + c*s), Math.round(y + (r - hat.rows.length) * s), s, s);
+  }
 }
 
 // Sliding pose: half height, 25% wider, anchored at the feet. Matches the slide hitbox.
@@ -311,6 +318,11 @@ const THEMES = [
     arp:   [84,87,91,87,84,87,91,87, 86,89,93,89,86,89,93,89],
     bass:  [36,36,0,36,36,0,36,0, 34,34,0,34,34,0,34,0],
     drums: 'k.h.k.hhk.h.k.hs' },
+  // Theme 19: Dino Valley, the seventeenth stage. Primal and stomping: heavy tribal drums under a low, chanting minor lead. 16 steps.
+  { name: 'Dino Valley', bpm: 112, wave: 'triangle', leadVol: 1.4, vol: 1.0,
+    lead:  [62,0,0,65,0,62,0,0, 60,0,0,63,0,60,0,0],
+    bass:  [38,0,38,0,0,38,0,41, 36,0,36,0,0,36,0,39],
+    drums: 'k.k.s.kkk.k.s.ks' },
 ];
 const music = { on: false, theme: -1, step: 0, next: 0, timer: null, tempoMul: 1 };   // tempoMul: boss themes speed up as the boss is hurt
 let noiseBuf = null;
@@ -412,7 +424,7 @@ function musicStart(theme, delay) {
 // The menus play theme 0 (Night Plains, the first level's music), so it carries straight on into the first stage.
 // Theme 9 is a slower, jazzier alternative that is currently unused: set MENU_THEME to 9 to bring it back.
 const MENU_THEME = 0, BOSS_THEME = 10;
-const STAGE_THEME = [0, 1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14, 15, 16, 17, 18];   // which music theme each stage plays (8 and 10 are the boss themes, 9 the unused menu theme)
+const STAGE_THEME = [0, 1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14, 15, 16, 17, 18, 19];   // which music theme each stage plays (8 and 10 are the boss themes, 9 the unused menu theme)
 function syncMusic() {
   const menu = state === 'home' || state === 'select' || state === 'create' || state === 'packs';
   // In a boss fight the boss theme takes over from the stage theme (the Overlord has its own, theme 8).
@@ -480,13 +492,56 @@ const SKINS = [
   ['CORAL', 1, '#ff7e67', '#5a1608', '#fff3e0'], ['TEAL', 1, '#26a69a', '#00332e', '#e0f7fa'], ['SUNSET', 1, '#ff8a50', '#4a1505', '#fff59d'],
   ['LIME', 1, '#c6ff00', '#2b3d00', '#1b5e20'], ['INDIGO', 1, '#5c6bc0', '#101645', '#e8eaf6'], ['CHOCO', 1, '#8d6e63', '#2b1b14', '#ffe0b2'],
   ['LAVA', 2, '#ff5722', '#210800', '#ffeb3b'], ['FROST', 2, '#e1f5fe', '#0d47a1', '#1565c0'], ['TOXIC', 2, '#76ff03', '#1a3300', '#ffffff'],
-  ['SHADOW', 2, '#37474f', '#000000', '#ff1744'], ['ROYAL', 2, '#7e57c2', '#1a0a40', '#ffd54f'],
+  ['SHADOW', 2, '#37474f', '#90a4ae', '#ff1744'], ['ROYAL', 2, '#7e57c2', '#1a0a40', '#ffd54f'],
   ['GOLD', 3, '#ffd54f', '#6d4c00', '#ffffff'], ['NEON', 3, '#ff4081', '#12002e', '#00e5ff'], ['COSMIC', 3, '#3949ab', '#0a0a2a', '#e1bee7'], ['EMBER', 3, '#ff6d00', '#1a0500', '#fff59d'],
   ['RAINBOW', 4, null, null, null, { hue: 0, sat: 90, lit: 60 }], ['PRISM', 4, null, null, null, { hue: 120, sat: 100, lit: 50 }], ['HOLO', 4, null, null, null, { hue: 240, sat: 75, lit: 78 }],
-].map(([name, r, b, k, w, rb]) => ({ id: name, name, r, b, k, w, rb }));
+].map(([name, r, b, k, w, rb]) => ({ id: name, name, r, b, k, w, rb, pack: 0 }));
+// Themed packs: each one has skins that match its theme, many with their own headgear.
+// [name, rarity, body, outline, eyes, rainbow settings, hat rows, hat colours]
+const PACKS = [
+  { name: 'CLASSIC', cost: 50, c1: '#3949ab', c2: '#283593', edge: '#7986cb', hi: '#9fa8da', tab: '#ffd54f' },
+  { name: 'SPACE',   cost: 75, c1: '#4a148c', c2: '#311b92', edge: '#9575cd', hi: '#b39ddb', tab: '#b388ff' },
+  { name: 'OCEAN',   cost: 75, c1: '#0277bd', c2: '#01579b', edge: '#4fc3f7', hi: '#81d4fa', tab: '#4fc3f7' },
+  { name: 'SPOOKY',  cost: 75, c1: '#e65100', c2: '#bf360c', edge: '#ffb74d', hi: '#ffcc80', tab: '#ff9800' },
+  { name: 'CANDY',   cost: 75, c1: '#d81b60', c2: '#ad1457', edge: '#f48fb1', hi: '#f8bbd0', tab: '#f48fb1' },
+];
+[
+  [1, [['ASTRONAUT', 1, '#eceff1', '#37474f', '#4fc3f7', null, ['..aaaa..'], { a: '#b0bec5' }],
+       ['ALIEN', 1, '#76ff03', '#1b5e20', '#000000', null, ['.b....b.', '.a....a.'], { a: '#76ff03', b: '#ff4081' }],
+       ['COMET', 1, '#80d8ff', '#01579b', '#ffffff', null, ['..a..a..', '...aa...'], { a: '#ffffff' }],
+       ['ROCKETEER', 2, '#ef5350', '#4a0a0a', '#ffffff', null, ['...aa...', '..aaaa..'], { a: '#cfd8dc' }],
+       ['NEBULA', 2, '#ab47bc', '#1a0033', '#ffd1ff', null, ['b..a..b.', '.a..b..a'], { a: '#ff80ab', b: '#80d8ff' }],
+       ['SUPERNOVA', 3, '#ffeb3b', '#bf360c', '#ffffff', null, ['a.a.a.a.', '.aaaaaa.'], { a: '#ff9800' }],
+       ['BLACKHOLE', 3, '#212121', '#7e57c2', '#ea80fc', null, ['..aaaa..', '.a....a.'], { a: '#7e57c2' }],
+       ['COSMOS', 4, null, null, null, { hue: 200, sat: 90, lit: 60 }, ['a..a..a.', '..a..a..'], { a: '#ffffff' }]]],
+  [2, [['SEAFOAM', 1, '#80cbc4', '#004d40', '#ffffff', null, ['..a..a..', '.a.....a'], { a: '#e0f7fa' }],
+       ['CLAM', 1, '#f8bbd0', '#880e4f', '#ffffff', null, ['.aaaaaa.', 'aabbbbaa'], { a: '#f48fb1', b: '#fce4ec' }],
+       ['TURTLE', 1, '#66bb6a', '#1b5e20', '#ffffff', null, ['..aaaa..', '.aabbaa.'], { a: '#8d6e63', b: '#a1887f' }],
+       ['JELLY', 2, '#f48fb1', '#880e4f', '#ffffff', null, ['.aaaaaa.', 'aaaaaaaa'], { a: '#e1bee7' }],
+       ['ANGLER', 2, '#37474f', '#80deea', '#ffeb3b', null, ['....a...', '...a....'], { a: '#fff176' }],
+       ['MERMAID', 3, '#26c6da', '#006064', '#ffffff', null, ['.a.aa.a.', '.aaaaaa.'], { a: '#ff80ab' }],
+       ['NEPTUNE', 3, '#1565c0', '#0a1f4a', '#ffffff', null, ['.a.a.a..', '..aaa...'], { a: '#ffd54f' }],
+       ['ABYSS', 4, null, null, null, { hue: 180, sat: 90, lit: 55 }, ['a..a..a.', '.a..a..a'], { a: '#e0f7fa' }]]],
+  [3, [['PUMPKIN', 1, '#ff9800', '#4e2600', '#ffee58', null, ['...aa...'], { a: '#43a047' }],
+       ['BAT', 1, '#455a64', '#90a4ae', '#ff5252', null, ['a......a', 'aa....aa'], { a: '#455a64' }],
+       ['MUMMY', 1, '#efebe9', '#5d4037', '#000000', null, ['.aaaaaa.', 'a.a.a.a.'], { a: '#d7ccc8' }],
+       ['WITCH', 2, '#7cb342', '#1b3a0a', '#ffffff', null, ['...aa...', '..aaaa..', 'aaaaaaaa'], { a: '#4a148c' }],
+       ['VAMPIRE', 2, '#e0e0e0', '#4a0a0a', '#ff1744', null, ['.aaaaaa.', 'a......a'], { a: '#212121' }],
+       ['REAPER', 3, '#263238', '#90a4ae', '#ff1744', null, ['..aaaa..', '.aaaaaa.', 'aa....aa'], { a: '#37474f' }],
+       ['GHOSTLY', 3, '#e1f5fe', '#7986cb', '#3949ab', null, ['..a..a..', '.a.aa.a.'], { a: '#b3e5fc' }],
+       ['PHANTOM', 4, null, null, null, { hue: 270, sat: 80, lit: 55 }, ['.a.aa.a.', '..a..a..'], { a: '#ffffff' }]]],
+  [4, [['GUMDROP', 1, '#ba68c8', '#4a148c', '#ffffff', null, ['..a.a...'], { a: '#ffffff' }],
+       ['MINTY', 1, '#b9f6ca', '#00695c', '#ffffff', null, ['..a..a..', '..a..a..'], { a: '#ff5252' }],
+       ['SPRINKLES', 1, '#f8bbd0', '#ad1457', '#ffffff', null, ['a.b.c.a.'], { a: '#ffee58', b: '#4fc3f7', c: '#a5d6a7' }],
+       ['CHERRY', 2, '#e53935', '#4a0a0a', '#ffffff', null, ['...a....', '..aa....'], { a: '#43a047' }],
+       ['COCOA', 2, '#6d4c41', '#2b1b14', '#ffe0b2', null, ['.aaaaaa.', '..aaaa..'], { a: '#ffffff' }],
+       ['CUPCAKE', 3, '#f48fb1', '#880e4f', '#ffffff', null, ['..a..a..', '.aaaaaa.'], { a: '#fff3e0' }],
+       ['ROCKCANDY', 3, '#80deea', '#006064', '#ffffff', null, ['a.a..a.a', '.a.aa.a.'], { a: '#e0f7fa' }],
+       ['SWEETS', 4, null, null, null, { hue: 330, sat: 90, lit: 70 }, ['.a.b.c..'], { a: '#ffffff', b: '#ffee58', c: '#4fc3f7' }]]],
+].forEach(([pack, list]) => list.forEach(([name, r, b, k, w, rb, rows, c]) => SKINS.push({ id: name, name, r, b, k, w, rb, pack, hat: { rows, c } })));
 const SKIN_BY_ID = Object.create(null);
 SKINS.forEach(sk => { SKIN_BY_ID[sk.id] = sk; });
-const PACK_COST = 50, START_COINS = 50, LOOT_KEY = 'retroDodgeLoot';
+const START_COINS = 50, LOOT_KEY = 'retroDodgeLoot';
 let loot = { coins: START_COINS, owned: Object.create(null), equip: null };
 try {
   const raw = JSON.parse(localStorage.getItem(LOOT_KEY) || 'null');
@@ -502,6 +557,7 @@ function skinPal(skin, base) {
   const p = Object.assign({}, base);
   if (skin.rb) { const h = Math.round((t * 90 + skin.rb.hue) % 360); p.b = 'hsl(' + h + ',' + skin.rb.sat + '%,' + skin.rb.lit + '%)'; p.k = 'hsl(' + ((h + 180) % 360) + ',55%,16%)'; p.w = '#fff'; }
   else { p.b = skin.b; p.k = skin.k; if (skin.w) p.w = skin.w; }
+  if (skin.hat) p._hat = skin.hat;
   return p;
 }
 const palOf = (c, skin = SKIN_BY_ID[loot.equip]) => (c.custom || !skin) ? c.pal : skinPal(skin, c.pal);
@@ -517,26 +573,32 @@ function awardCoins() {
   const add = Math.max(0, total - runPaid);
   runPaid += add; loot.coins += add; saveLoot();
 }
-function rollSkin() {
+function rollSkin(pi) {
   let r = Math.random() * RARITIES.reduce((a, x) => a + x.weight, 0), ri = 1;
   for (; ri < RARITIES.length - 1; ri++) { r -= RARITIES[ri].weight; if (r <= 0) break; }
-  const pool = SKINS.filter(sk => sk.r === ri);
+  const pool = SKINS.filter(sk => sk.r === ri && sk.pack === pi);
   return pool[Math.floor(Math.random() * pool.length)];
 }
-let pk = null;   // the pack being opened: { t, skin, isNew, refund, sounded }
+let pk = null;   // the pack being opened: { t, skin, isNew, refund, sounded, pack }
+let packSel = 0;  // which pack is picked on the pack screen
 function goPacks() { state = 'packs'; pk = null; sfx.pick(); }
 function openPack() {
   if (pk && pk.t < 1.6) return;                      // let the current reveal finish
-  if (loot.coins < PACK_COST) { sfx.hit(); toast('NEED ' + PACK_COST + ' COINS: PLAY TO EARN SOME'); return; }
-  loot.coins -= PACK_COST;
-  const skin = rollSkin(), isNew = !loot.owned[skin.id], refund = isNew ? 0 : RARITIES[skin.r].dup;
+  const cost = PACKS[packSel].cost;
+  if (loot.coins < cost) { sfx.hit(); toast('NEED ' + cost + ' COINS: PLAY TO EARN SOME'); return; }
+  loot.coins -= cost;
+  const skin = rollSkin(packSel), isNew = !loot.owned[skin.id], refund = isNew ? 0 : RARITIES[skin.r].dup;
   loot.owned[skin.id] = (loot.owned[skin.id] || 0) + 1; loot.coins += refund;
   if (isNew) loot.equip = skin.id;                   // a brand-new skin is put on straight away
-  saveLoot(); pk = { t: 0, skin, isNew, refund, sounded: false }; sfx.boom();
+  saveLoot(); pk = { t: 0, skin, isNew, refund, sounded: false, pack: packSel }; sfx.boom();
 }
-const PACKS_BTN = { x: 246, y: 4, w: 68, h: 14 }, OPEN_BTN = { x: 80, y: 106, w: 160, h: 16 };
-const NTILES = SKINS.length + 1;   // tile 0 is the default (common) look
-const tileRect = i => ({ x: 17 + (i % 13) * 22, y: 150 + Math.floor(i / 13) * 23, w: 20, h: 20 });
+const PACKS_BTN = { x: 224, y: 3, w: 92, h: 20 }, OPEN_BTN = { x: 70, y: 114, w: 180, h: 16 };
+const PACK_TABS = PACKS.map((_, i) => ({ x: 6 + i * 62, y: 16, w: 60, h: 12 }));
+const packTiles = () => [null].concat(SKINS.filter(sk => sk.pack === packSel));   // tile 0 is the default (common) look
+function tileRect(i, n) {
+  if (n <= 9) return { x: 9 + i * 34, y: 150, w: 30, h: 34 };                       // themed packs: 8 skins with room for their headgear
+  return { x: 17 + (i % 13) * 22, y: 152 + Math.floor(i / 13) * 23, w: 20, h: 20 }; // the classic pack: 18 smaller tiles
+}
 
 function startGame() {
   const c = roster[sel];
@@ -822,7 +884,9 @@ addEventListener('keydown', e => {
     else if (k === 'enter' || k === ' ') startGame();
     else if (k === 'escape') { state = 'home'; sfx.pick(); }
   } else if (state === 'packs') {
-    if (k === 'enter' || k === ' ') openPack();
+    if (k === 'arrowleft' || k === 'a') { packSel = (packSel + PACKS.length - 1) % PACKS.length; sfx.move(); }
+    else if (k === 'arrowright' || k === 'd') { packSel = (packSel + 1) % PACKS.length; sfx.move(); }
+    else if (k === 'enter' || k === ' ') openPack();
     else if (k === 'escape') { state = 'home'; sfx.pick(); }
   } else if (state === 'over') {
     if ((k === 'enter' || k === ' ') && t - overAt > 0.6) startGame();
@@ -880,10 +944,12 @@ cv.addEventListener('pointerdown', e => {
   } else if (state === 'packs') {
     if (p.x < 70 && p.y < 20) { state = 'home'; sfx.pick(); return; }
     if (inRect(p, OPEN_BTN)) { openPack(); return; }
-    for (let i = 0; i < NTILES; i++) {                           // tap a skin you own to wear it (tap the first tile for the default look)
-      if (!inRect(p, tileRect(i))) continue;
+    for (let i = 0; i < PACK_TABS.length; i++) if (inRect(p, PACK_TABS[i])) { if (packSel !== i) sfx.move(); packSel = i; return; }
+    const tiles = packTiles();
+    for (let i = 0; i < tiles.length; i++) {                     // tap a skin you own to wear it (tap the first tile for the default look)
+      if (!inRect(p, tileRect(i, tiles.length))) continue;
       if (i === 0) { loot.equip = null; saveLoot(); sfx.pick(); }
-      else if (loot.owned[SKINS[i - 1].id]) { loot.equip = SKINS[i - 1].id; saveLoot(); sfx.pick(); }
+      else if (loot.owned[tiles[i].id]) { loot.equip = tiles[i].id; saveLoot(); sfx.pick(); }
       return;
     }
   } else if (state === 'over') {
@@ -958,6 +1024,7 @@ const FALLERS = [
   ['shroom', 0, 2], ['sporepuff', 0, 2], ['thornvine', 0, 1.5],
   ['cannonball', 0, 2], ['barrel', 0, 2], ['parrot', 0, 1.5],
   ['asteroid', 0, 2], ['martian', 0, 2], ['satellite', 0, 1.5],
+  ['dinoegg', 0, 2], ['ptero', 0, 2], ['bonespike', 0, 1.5],
 ];
 // Dodge stages reuse the Run zones' scenery, colors and music; a stage ends when its boss is beaten (see STAGE_LEN).
 // Each stage only drops hazards from its own list.
@@ -978,6 +1045,7 @@ const DODGE_STAGES = [
   ['shroom', 'sporepuff', 'thornvine', 'comet', 'bolt', 'curtain', 'wobble'],       // Glowshroom Forest
   ['cannonball', 'barrel', 'parrot', 'boulder', 'bolt', 'curtain', 'anvil'],        // Pirate Harbor
   ['asteroid', 'martian', 'satellite', 'comet', 'bolt', 'curtain', 'wobble'],        // Asteroid Belt (space)
+  ['dinoegg', 'ptero', 'bonespike', 'boulder', 'bolt', 'curtain', 'anvil'],          // Dino Valley
 ];
 function pickWeighted(list) {
   let r = Math.random() * list.reduce((a, f) => a + f[2], 0);
@@ -1114,6 +1182,12 @@ function spawnFaller(diff, forceKind) {
       obs.push({ type:'martian', w: 12, h: 14, x: rnd(20, W - 32), y: -14, vy: 100, g: 380, vx: side() * rnd(25, 55), bounces: 3 }); break;
     case 'satellite': { const bx = rnd(30, W - 30);   // Space: a broken satellite drifting down
       obs.push({ type:'satellite', w: 20, h: 10, baseX: bx, x: bx, y: -10, vy: 50 + diff*40, sway: rnd(14, 32), swayRate: rnd(1.2, 2), swayT: rnd(0, 6) }); break; }
+    case 'dinoegg':   // Dino Valley: a spotted egg that bounces
+      obs.push({ type:'dinoegg', w: 12, h: 14, x: rnd(20, W - 32), y: -14, vy: 100, g: 380, vx: side() * rnd(25, 55), bounces: 3 }); break;
+    case 'ptero': { const bx = rnd(30, W - 30);   // Dino Valley: a pterodactyl diving and swerving
+      obs.push({ type:'ptero', w: 20, h: 10, baseX: bx, x: bx, y: -10, vy: 110 + diff*70, sway: rnd(28, 54), swayRate: rnd(3, 4.5), swayT: rnd(0, 6) }); break; }
+    case 'bonespike': // Dino Valley: a sharpened bone spears down after a short warning
+      obs.push({ type:'bonespike', w: 8, h: 24, x: rnd(4, W - 12), y: -24, vy: 225 + diff*100, warn: 0.5 * D().warn }); break;
     case 'anvil':     // fast and heavy, with a warning mark first
       obs.push({ type:'anvil', x: rnd(6, W - 28), y: -16, w: 22, h: 14, vy: 210 + diff*100, warn: 0.55 * D().warn }); break;
   }
@@ -1141,6 +1215,7 @@ const ZONE_HAZARDS = [
   ['shroom', 'sporepuff', 'thornvine', 'spikes', 'beam', 'storm'],          // Glowshroom Forest
   ['cannonball', 'barrel', 'parrot', 'spikes', 'beam', 'storm'],            // Pirate Harbor
   ['asteroid', 'martian', 'satellite', 'spikes', 'beam', 'storm'],          // Asteroid Belt (space)
+  ['dinoegg', 'ptero', 'bonespike', 'spikes', 'beam', 'storm'],             // Dino Valley
 ];
 // More obstacles, shared across stages (Dodge's row of falling spikes is Run's pop-up spikes)
 [[0, 'sawblade', 'arrow'], [1, 'bomb', 'spikelet'], [2, 'arrow'], [3, 'sawblade', 'spikelet'], [4, 'bomb', 'arrow'], [5, 'arrow'],
@@ -1208,6 +1283,13 @@ function makeHazard(kind) {
       return { type:'arrow', dir: -1, w: 20, h: 5, y: bottom - 5, fast: 90 };
     }
     case 'popspikes':  return { type:'popspikes', w: 18, h: 0, maxH: 14, pop: 1.4, age: rnd(0, 1.4) };   // spikes that pop up and sink back
+    // ----- Dino Valley -----
+    case 'dinoegg':    return { type:'dinoegg', w: 12, h: 14 };
+    case 'bonespike':  return { type:'bonespike', w: 12, h: 0, maxH: 22, pop: 1.6, age: rnd(0, 1.6) };      // bones that jut up out of the ground and sink back
+    case 'ptero': {    // swoops in at head height, flapping
+      const bottom = GROUND - P.size - 4 - rnd(0, Math.pow(jumpV(), 2) / 1400 * 0.4);
+      return { type:'ptero', w: 20, h: 10, y: bottom - 10, y0: bottom - 10, bob: 8, bobRate: 4, bobT: rnd(0, 6), fast: 40 };
+    }
     // ----- Asteroid Belt -----
     case 'asteroid':   return { type:'asteroid', w: 16, h: 16, fast: 50 };                                  // a rock tumbling in fast
     case 'martian':    return { type:'martian', w: 12, h: 14, fast: 30, hop: 22, hopRate: 4, hopT: rnd(0, 3) };
@@ -1414,10 +1496,10 @@ function isLive(o) {
 }
 
 // ---------- Bosses ----------
-// Every stage ends with a boss. All sixteen share one body shape with their own colors, headgear and attacks.
+// Every stage ends with a boss. All seventeen share one body shape with their own colors, headgear and attacks.
 // Stomp its head to hurt it (see startBoss for hit points). Dodge: it shoots, then dives and sits dazed on the ground.
 // Run: it shoots, then charges at you along the ground. Either way, land on top of it to deal damage.
-// After the sixteenth boss, a story cutscene leads into the final boss, THE OVERLORD (bigger, three phases).
+// After the seventeenth boss, a story cutscene leads into the final boss, THE OVERLORD (bigger, three phases).
 const BOSS_BASE = [
   '..........',
   '.kbbbbbbk.',
@@ -1447,6 +1529,7 @@ const BOSSES = [   // acc = the top row (horns, ears, crown...); row6 = optional
   { name: 'SPORE LORD',    acc: '.aaaaaaaa.', pal: { b: '#aed581', k: '#33691e', e: '#ff4081', m: '#fff59d', a: '#f06292' } },
   { name: 'CAPTAIN CRIMSON', acc: 'aaaaaaaaaa', pal: { b: '#c62828', k: '#2b0a0a', e: '#ffffff', m: '#ffd54f', a: '#212121' } },
   { name: 'STAR EATER',    acc: '.a.a..a.a.', pal: { b: '#37474f', k: '#000000', e: '#ffeb3b', m: '#ff4081', a: '#80d8ff' } },
+  { name: 'TYRANT REX',    acc: 'a.a.a.a.a.', pal: { b: '#689f38', k: '#1b3a0a', e: '#ffeb3b', m: '#ffffff', a: '#f57f17' } },
 ];
 BOSSES.forEach(d => { d.map = BOSS_BASE.slice(); d.map[0] = d.acc; if (d.row6) d.map[6] = d.row6; });
 // The final boss: purple, crowned, glaring red eyes and a wide grin. It is drawn at 40px instead of 30px.
@@ -1459,9 +1542,9 @@ const WHITE_PAL = { b: '#fff', k: '#fff', e: '#fff', m: '#fff', a: '#fff' };
 const STAGE_LEN = { dodge: 50, run: 40 };   // seconds of regular play in a stage before its boss arrives
 // What each boss throws, by stage (Dodge sends these falling; Run sends them along the ground)
 const BOSS_SHOTS_DODGE = [['rock', 'comet', 'boulder'], ['cactus', 'tumble', 'rock'], ['icicle', 'snowman'], ['fireball', 'meteor'],
-                          ['coconut', 'crate'], ['jelly', 'anchor'], ['saucer', 'comet'], ['ghost', 'bat', 'pumpkin'], ['drone', 'hovercar', 'barrier'], ['gumdrop', 'candycane', 'donut'], ['crystal', 'geode', 'minecart'], ['thundercloud', 'twister', 'spikeballoon'], ['gear', 'piston', 'cuckoo'], ['shroom', 'sporepuff', 'thornvine'], ['cannonball', 'barrel', 'parrot'], ['asteroid', 'martian', 'satellite']];
+                          ['coconut', 'crate'], ['jelly', 'anchor'], ['saucer', 'comet'], ['ghost', 'bat', 'pumpkin'], ['drone', 'hovercar', 'barrier'], ['gumdrop', 'candycane', 'donut'], ['crystal', 'geode', 'minecart'], ['thundercloud', 'twister', 'spikeballoon'], ['gear', 'piston', 'cuckoo'], ['shroom', 'sporepuff', 'thornvine'], ['cannonball', 'barrel', 'parrot'], ['asteroid', 'martian', 'satellite'], ['dinoegg', 'ptero', 'bonespike']];
 const BOSS_SHOTS_RUN = [['cactus', 'crate', 'spikes', 'log'], ['tumbleweed', 'cactus', 'log'], ['icicle', 'snowman', 'iceblock'], ['fireball', 'flames', 'crate'],
-                        ['snake', 'log', 'crate'], ['jelly', 'crab', 'coral'], ['saucer', 'crate', 'spikes'], ['tomb', 'ghost', 'spikes'], ['hovercar', 'barrier', 'spikes'], ['gumdrop', 'candycane', 'donut'], ['crystal', 'geode', 'minecart'], ['twister', 'spikeballoon', 'thundercloud'], ['gear', 'piston', 'cuckoo'], ['shroom', 'sporepuff', 'thornvine'], ['cannonball', 'barrel', 'parrot'], ['asteroid', 'martian', 'satellite']];
+                        ['snake', 'log', 'crate'], ['jelly', 'crab', 'coral'], ['saucer', 'crate', 'spikes'], ['tomb', 'ghost', 'spikes'], ['hovercar', 'barrier', 'spikes'], ['gumdrop', 'candycane', 'donut'], ['crystal', 'geode', 'minecart'], ['twister', 'spikeballoon', 'thundercloud'], ['gear', 'piston', 'cuckoo'], ['shroom', 'sporepuff', 'thornvine'], ['cannonball', 'barrel', 'parrot'], ['asteroid', 'martian', 'satellite'], ['dinoegg', 'ptero', 'bonespike']];
 // The Overlord throws everything the guardians did
 const ALL_SHOTS_DODGE = [...new Set(BOSS_SHOTS_DODGE.flat())], ALL_SHOTS_RUN = [...new Set(BOSS_SHOTS_RUN.flat())];
 
@@ -1564,7 +1647,7 @@ function bossDefeated() {
   boss = null;
   if (wasFinal) { obs = []; finaleDone = true; arena = false; startCutscene('post'); return; }   // the ending
   obs.push(mode === 'run' ? { type:'heart', x: W + 10, y: GROUND - 30, w: 12, h: 12 } : { type:'heart', x: W / 2 - 6, y: -12, w: 12, h: 12, vy: 70 });   // a heart for winning
-  if (!finaleDone && zone % BOSSES.length === BOSSES.length - 1) { startCutscene('pre'); return; }   // all sixteen guardians are down: the story moves on
+  if (!finaleDone && zone % BOSSES.length === BOSSES.length - 1) { startCutscene('pre'); return; }   // all seventeen guardians are down: the story moves on
   phase = 'stage'; stageT = 0; spawnT = 2.0;
   zone++; zoneBanner = 2.4; score += 100;           // on to the next themed stage
 }
@@ -1698,7 +1781,7 @@ function drawBoss() {
 // ENTER / SPACE / a tap advances the text (the first press finishes the line); ESC or SKIP jumps to the end of the scene.
 const CUT_LINES = {
   pre: [
-    { who: '', text: 'THE SIXTEEN GUARDIANS HAVE FALLEN...' },
+    { who: '', text: 'THE SEVENTEEN GUARDIANS HAVE FALLEN...' },
     { who: 'OVERLORD', text: 'WELL DONE, TINY HERO.' },
     { who: 'OVERLORD', text: 'BUT IT WAS I WHO SENT THEM.' },
     { who: 'HERO', text: "THEN I'LL STOP YOU TOO!" },
@@ -1742,9 +1825,9 @@ function drawCutscene() {
   if (post) { ctx.globalAlpha = Math.min(1, (i + 1) / lines.length) * 0.55; rect(0, 0, W, CUT_GROUND, '#ff8a50'); ctx.globalAlpha = 1; }
   stars.forEach(s => { if (s.y < CUT_GROUND - 6) rect(s.x, s.y, s.z, s.z, s.z === 2 ? '#fff' : '#8888bb'); });
   rect(0, CUT_GROUND, W, 24, post ? '#3a2a4a' : '#1a0f26'); rect(0, CUT_GROUND, W, 3, post ? '#6a4a8a' : '#3a1f4a');
-  if (!post) {                                           // the sixteen guardians you beat, lined up along the top
+  if (!post) {                                           // the seventeen guardians you beat, lined up along the top
     ctx.globalAlpha = i === 0 ? 1 : 0.35;
-    for (let n = 0; n < BOSSES.length; n++) drawSpriteN(BOSSES[n].map, BOSSES[n].pal, 12 + n * 19, 20, 1);
+    for (let n = 0; n < BOSSES.length; n++) drawSpriteN(BOSSES[n].map, BOSSES[n].pal, 12 + n * 18, 20, 1);
     ctx.globalAlpha = 1;
   }
   const hop = post && i >= 1 ? Math.abs(Math.sin(cut.t * 5)) * 8 : 0;   // the hero does a victory hop afterwards
@@ -2015,7 +2098,7 @@ function text(str, x, y, size=8, color='#fff', align='left', shadow=true) {
 function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); }
 
 // Each stage / zone has its own scenery, colors and music; the next one begins when its boss is beaten.
-const NZONES = 16;   // the normal themed zones; ZONES has one more entry, the final arena
+const NZONES = 17;   // the normal themed zones; ZONES has one more entry, the final arena
 const ZONES = [
   { name: 'NIGHT PLAINS',  sky: ['#0b0b2e', '#3a1c5e'], ground: ['#2e7d32', '#66bb6a', '#1b5e20'], sil: '#2a1550' },
   { name: 'DESERT SUNSET', sky: ['#3a1050', '#ff8a50'], ground: ['#a1662f', '#d9a066', '#6d4421'], sil: '#6b2a45' },
@@ -2033,7 +2116,8 @@ const ZONES = [
   { name: 'GLOWSHROOM FOREST', sky: ['#06140f', '#1d4a33'], ground: ['#2a1f3d', '#4a3a6a', '#17102a'], sil: '#12331f' },
   { name: 'PIRATE HARBOR', sky: ['#1a2a5a', '#ff9a5a'], ground: ['#6d4c2f', '#a1783f', '#3e2a14'], sil: '#0f1b3a' },
   { name: 'ASTEROID BELT', sky: ['#0a0220', '#6a1f7a'], ground: ['#3a3550', '#6a6490', '#1f1b33'], sil: '#2a1450' },
-  { name: 'FINAL BATTLE',  sky: ['#0a0010', '#4a0a2a'], ground: ['#2a1030', '#5a2060', '#150818'], sil: '#1a0a20' },   // the Overlord's arena (index 16)
+  { name: 'DINO VALLEY', sky: ['#2a1005', '#e07a30'], ground: ['#5d4a2a', '#8d7040', '#3a2c14'], sil: '#4a2410' },
+  { name: 'FINAL BATTLE',  sky: ['#0a0010', '#4a0a2a'], ground: ['#2a1030', '#5a2060', '#150818'], sil: '#1a0a20' },   // the Overlord's arena (index 17)
 ];
 
 // Background scenery for each zone, drawn as silhouettes that scroll slower than the ground (parallax).
@@ -2083,7 +2167,10 @@ function drawScenery(zi, off) {
       case 15: { const cy = 30 + hs * 70, r = 6 + Math.floor(hs * 9), dr = Math.round(Math.sin(t * 0.7 + n * 2) * 3);   // asteroids floating in the sky
                 disc(cx + dr, cy, r, c); rect(cx + dr - 2, cy - 2, 3, 2, '#14082a'); rect(cx + dr + 2, cy + 2, 2, 2, '#14082a');
                 if (hs > 0.5) rect(cx - 14, GROUND - 10 - hs * 6, 28, 10 + hs * 6, c); break; }                              // and low rocky outcrops
-      case 16: { const h = 50 + hs * 30; pyramid(cx, GROUND, 26, h, c); if (Math.floor(t * 3 + n) % 2) rect(cx - 1, GROUND - h - 2, 2, 2, '#ff1744'); break; }   // dark spires with red lights
+      case 16: { const h = 30 + hs * 30, sway = Math.round(Math.sin(t * 1.2 + n) * 1);                                // tall prehistoric ferns
+                rect(cx - 2, GROUND - h, 4, h, c);
+                for (let k = 0; k < 4; k++) { const ly = GROUND - h + k * 6, lw = 16 - k * 2; rect(cx - lw + sway, ly, lw - 2, 3, c); rect(cx + 2 + sway, ly + 2, lw - 2, 3, c); } break; }
+      case 17: { const h = 50 + hs * 30; pyramid(cx, GROUND, 26, h, c); if (Math.floor(t * 3 + n) % 2) rect(cx - 1, GROUND - h - 2, 2, 2, '#ff1744'); break; }   // dark spires with red lights
       case 7: rect(cx - 2, GROUND - 34, 4, 34, c); rect(cx - 12, GROUND - 28, 12, 3, c); rect(cx + 2, GROUND - 22, 10, 3, c);
               rect(cx - 12, GROUND - 32, 3, 6, c); rect(cx + 8, GROUND - 26, 3, 6, c); rect(x + 44, GROUND - 12, 10, 12, c); break;   // dead trees and graves
     }
@@ -2180,6 +2267,24 @@ function drawObstacle(o) {
   }
   if (o.type === 'popspikes') {
     for (let i = 0; i < 3; i++) { rect(x + i * 6 + 2, y, 2, o.h, '#eceff1'); rect(x + i * 6 + 1, y + Math.floor(o.h / 2), 4, Math.ceil(o.h / 2), '#b0bec5'); rect(x + i * 6, y + o.h - 2, 6, 2, '#78909c'); }
+    return;
+  }
+  // ----- Dino Valley -----
+  if (o.type === 'dinoegg') {   // a cream egg with green spots
+    rect(x + 3, y, 6, 14, '#fff3c4'); rect(x + 1, y + 3, 10, 9, '#fff3c4'); rect(x + 3, y + 1, 4, 2, '#fffde7');
+    rect(x + 2, y + 5, 3, 3, '#7cb342'); rect(x + 7, y + 8, 3, 3, '#7cb342'); rect(x + 6, y + 3, 2, 2, '#7cb342');
+    return;
+  }
+  if (o.type === 'ptero') {   // a swept-back wing and a long beaked head
+    const f = Math.floor(t * 10) % 2;
+    rect(x + 6, y + 3, 8, 4, '#8d6e63'); rect(x + 14, y + 2, 6, 3, '#8d6e63'); rect(x + 18, y + 4, 3, 1, '#ffd54f'); rect(x + 15, y + 2, 1, 1, '#fff');   // body, head, beak, eye
+    rect(x, y + (f ? 0 : 4), 8, 3, '#a1887f'); rect(x + 2, y + (f ? 3 : 7), 5, 2, '#6d4c41');                                                       // flapping wing
+    return;
+  }
+  if (o.type === 'bonespike') {   // a long pale bone with a knobbed end
+    const hh = o.h;
+    rect(x + 3, y, 3, hh - 4, '#efebe9'); rect(x + 2, y + hh - 6, 5, 6, '#efebe9'); rect(x, y + hh - 4, 3, 4, '#efebe9'); rect(x + 6, y + hh - 4, 3, 4, '#efebe9');
+    rect(x + 3, y + 2, 1, hh - 8, '#bcaaa4');
     return;
   }
   // ----- Asteroid Belt -----
@@ -2617,48 +2722,65 @@ function drawSelect() {
   text('← → CHOOSE   ESC HOME   M MUTE', W/2, 226, 7, '#9a9ac0', 'center');
 }
 
+function packArt(x, py, pd, emblem) {   // a foil pack in the theme's colours
+  for (let i = 0; i < 10; i++) { rect(x + i * 4, py - 2 + (i % 2) * 2, 4, 2, pd.edge); rect(x + i * 4, py + 62 - (i % 2) * 2, 4, 2, pd.edge); }
+  rect(x, py, 40, 62, pd.c1); rect(x + 2, py + 2, 36, 58, pd.c2); rect(x, py + 10, 40, 2, pd.hi); rect(x, py + 50, 40, 2, pd.hi);
+  const cx = x + 20, cy = py + 31;
+  if (emblem === 0) { rect(cx - 3, cy - 11, 6, 22, '#ffd54f'); rect(cx - 11, cy - 3, 22, 6, '#ffd54f'); rect(cx - 2, cy - 2, 4, 4, '#fff'); }          // a gold star
+  else if (emblem === 1) { disc(cx, cy, 9, '#fff59d'); rect(cx - 14, cy - 1, 28, 2, '#b39ddb'); rect(cx + 4, cy - 8, 3, 3, '#ffffff'); }                 // a ringed planet
+  else if (emblem === 2) { for (let k = 0; k < 3; k++) { rect(cx - 12, cy - 8 + k * 8, 6, 3, '#e1f5fe'); rect(cx - 6, cy - 10 + k * 8, 6, 3, '#e1f5fe'); rect(cx, cy - 8 + k * 8, 6, 3, '#e1f5fe'); rect(cx + 6, cy - 10 + k * 8, 6, 3, '#e1f5fe'); } }   // waves
+  else if (emblem === 3) { rect(cx - 9, cy - 7, 18, 16, '#ffd54f'); rect(cx - 6, cy - 3, 4, 4, '#3e1f00'); rect(cx + 2, cy - 3, 4, 4, '#3e1f00'); rect(cx - 5, cy + 3, 10, 2, '#3e1f00'); rect(cx - 1, cy - 11, 3, 4, '#66bb6a'); }   // a jack-o-lantern
+  else { disc(cx, cy, 10, '#fff'); disc(cx, cy, 7, '#ff4081'); disc(cx, cy, 4, '#fff'); disc(cx, cy, 1, '#ff4081'); }                                      // a swirl lollipop
+}
+
 function drawPacks() {
   text('< HOME', 6, 5, 8, '#9a9ac0');
   text('PACKS', W/2, 4, 14, '#ffd54f', 'center');
   text('COINS ' + loot.coins, W - 6, 6, 8, '#ffd54f', 'right');
-  const px = 140;
-  if (!pk || pk.t < 1.3) {                           // a foil pack, wobbling while it opens
-    const k = pk ? pk.t / 1.3 : 0, sx = pk ? Math.round(rnd(-1, 1) * (1 + k * 5)) : 0, py = 28 + (pk ? 0 : Math.round(Math.sin(t * 3) * 2));
-    const x = px + sx;
-    for (let i = 0; i < 10; i++) { rect(x + i * 4, py - 2 + (i % 2) * 2, 4, 2, '#7986cb'); rect(x + i * 4, py + 62 - (i % 2) * 2, 4, 2, '#7986cb'); }
-    rect(x, py, 40, 62, '#3949ab'); rect(x + 2, py + 2, 36, 58, '#283593'); rect(x, py + 10, 40, 2, '#9fa8da'); rect(x, py + 50, 40, 2, '#9fa8da');
-    rect(x + 17, py + 20, 6, 22, '#ffd54f'); rect(x + 9, py + 28, 22, 6, '#ffd54f'); rect(x + 18, py + 29, 4, 4, '#fff');
-    text('PACK', x + 20, py + 3, 6, '#e8eaf6', 'center');
+  PACK_TABS.forEach((r, i) => { const on = i === packSel; uiButton(r, PACKS[i].name, on, PACKS[i].tab, 7); });
+  const px = 140, pd = PACKS[packSel], showPk = pk && pk.t >= 1.3;
+  if (!showPk) {                                     // a foil pack, wobbling while it opens
+    const k = pk ? pk.t / 1.3 : 0, sx = pk ? Math.round(rnd(-1, 1) * (1 + k * 5)) : 0, py = 38 + (pk ? 0 : Math.round(Math.sin(t * 3) * 2));
+    packArt(px + sx, py, PACKS[pk ? pk.pack : packSel], pk ? pk.pack : packSel);
+    text('PACK', px + sx + 20, py + 3, 6, '#e8eaf6', 'center');
     if (pk && pk.t > 1.1) { ctx.globalAlpha = Math.min(1, (pk.t - 1.1) / 0.2); rect(0, 0, W, H, '#fff'); ctx.globalAlpha = 1; }   // the flash
   } else {
     const sk = pk.skin, col = rarityColor(sk), a = Math.min(1, (pk.t - 1.3) / 0.25);
-    ctx.globalAlpha = (0.18 + 0.1 * Math.sin(t * 6)) * a; rect(px - 24, 22, 88, 76, col); ctx.globalAlpha = 1;
-    if (sk.r >= 2) for (let i = 0; i < 12; i++) rect(px + 20 + Math.cos(t * 2 + i * 0.52) * (36 + (i % 3) * 6), 52 + Math.sin(t * 3 + i * 1.7) * 28, 2, 2, col);
-    drawSprite(CHARS[0].map, skinPal(sk, CHARS[0].pal), px, 28 - Math.round(Math.abs(Math.sin(pk.t * 5)) * 3 * (pk.t < 2 ? 1 : 0)), 5);
-    text(RARITIES[sk.r].name, W/2, 72, 8, col, 'center');
-    text(sk.name, W/2, 83, 9, '#fff', 'center');
-    text(pk.isNew ? 'NEW SKIN! EQUIPPED' : 'DUPLICATE: +' + pk.refund + ' COINS', W/2, 95, 7, pk.isNew ? '#a7f070' : '#9a9ac0', 'center');
+    ctx.globalAlpha = (0.18 + 0.1 * Math.sin(t * 6)) * a; rect(px - 24, 30, 88, 74, col); ctx.globalAlpha = 1;
+    if (sk.r >= 2) for (let i = 0; i < 12; i++) rect(px + 20 + Math.cos(t * 2 + i * 0.52) * (36 + (i % 3) * 6), 58 + Math.sin(t * 3 + i * 1.7) * 26, 2, 2, col);
+    drawSprite(CHARS[0].map, skinPal(sk, CHARS[0].pal), px, 44 - Math.round(Math.abs(Math.sin(pk.t * 5)) * 3 * (pk.t < 2 ? 1 : 0)), 5);
+    text(PACKS[pk.pack].name + ' PACK  -  ' + RARITIES[sk.r].name, W/2, 85, 7, col, 'center');
+    text(sk.name, W/2, 95, 9, '#fff', 'center');
+    text(pk.isNew ? 'NEW SKIN! EQUIPPED' : 'DUPLICATE: +' + pk.refund + ' COINS', W/2, 106, 7, pk.isNew ? '#a7f070' : '#9a9ac0', 'center');
   }
-  const can = loot.coins >= PACK_COST, busy = pk && pk.t < 1.6;
-  uiButton(OPEN_BTN, busy ? '...' : (pk ? 'OPEN ANOTHER' : 'OPEN A PACK') + ' - ' + PACK_COST + ' COINS', can && !busy, '#ffd54f', 8);
-  text('ODDS: UNCOMMON 60%  RARE 26%  LEGENDARY 10%  PRISMATIC 4%', W/2, 127, 6, '#9a9ac0', 'center');
-  const owned = SKINS.filter(sk => loot.owned[sk.id]).length;
-  text('SKINS ' + owned + '/' + SKINS.length + '  (TAP ONE TO WEAR IT)', W/2, 139, 7, '#fff', 'center');
-  for (let i = 0; i < NTILES; i++) {
-    const r = tileRect(i), sk = i ? SKINS[i - 1] : null, have = !sk || loot.owned[sk.id], on = (sk ? sk.id : null) === loot.equip;
+  const can = loot.coins >= pd.cost, busy = pk && pk.t < 1.6;
+  uiButton(OPEN_BTN, busy ? '...' : (pk && pk.pack === packSel ? 'OPEN ANOTHER' : 'OPEN ' + pd.name) + ' - ' + pd.cost + ' COINS', can && !busy, pd.tab, 8);
+  text('ODDS: UNCOMMON 60%  RARE 26%  LEGENDARY 10%  PRISMATIC 4%', W/2, 133, 6, '#9a9ac0', 'center');
+  const tiles = packTiles(), skins = tiles.slice(1), owned = skins.filter(sk => loot.owned[sk.id]).length;
+  text(pd.name + ' SKINS ' + owned + '/' + skins.length + '  (TAP ONE TO WEAR IT)', W/2, 142, 7, '#fff', 'center');
+  const big = tiles.length <= 9;
+  tiles.forEach((sk, i) => {
+    const r = tileRect(i, tiles.length), have = !sk || loot.owned[sk.id], on = (sk ? sk.id : null) === loot.equip;
     const border = on ? (Math.floor(t * 4) % 2 ? '#ffd54f' : '#fff') : sk ? rarityColor(sk) : RARITIES[0].color;
     rect(r.x, r.y, r.w, r.h, '#15152e');
-    if (have) drawSprite(CHARS[0].map, sk ? skinPal(sk, CHARS[0].pal) : CHARS[0].pal, r.x + 2, r.y + 2, 2); else text('?', r.x + r.w / 2, r.y + 6, 8, '#33334d', 'center');
+    if (have) { if (big) drawSprite(CHARS[0].map, sk ? skinPal(sk, CHARS[0].pal) : CHARS[0].pal, r.x + 3, r.y + 9, 3); else drawSprite(CHARS[0].map, sk ? skinPal(sk, CHARS[0].pal) : CHARS[0].pal, r.x + 2, r.y + 2, 2); }
+    else text('?', r.x + r.w / 2, r.y + r.h / 2 - 4, 8, '#33334d', 'center');
     ctx.globalAlpha = have ? 1 : 0.4;
     rect(r.x, r.y, r.w, 1, border); rect(r.x, r.y + r.h - 1, r.w, 1, border); rect(r.x, r.y, 1, r.h, border); rect(r.x + r.w - 1, r.y, 1, r.h, border);
     if (on) { rect(r.x + 1, r.y + 1, r.w - 2, 1, border); rect(r.x + 1, r.y + r.h - 2, r.w - 2, 1, border); }
     ctx.globalAlpha = 1;
+    if (big && sk) text(sk.name, r.x + r.w / 2, r.y + r.h + 3, 5, have ? '#fff' : '#4a4a6a', 'center');
+  });
+  if (!big) {
+    const lg = ['COMMON', 'UNCOMMON', 'RARE', 'LEGENDARY', 'PRISMATIC'];
+    lg.forEach((n, i) => text(n, 38 + i * 61, 199, 6, i === 4 ? rarityColor({ r: 4 }) : RARITIES[i].color, 'center'));
+  } else {
+    const lg = ['COMMON', 'UNCOMMON', 'RARE', 'LEGENDARY', 'PRISMATIC'];
+    lg.forEach((n, i) => text(n, 38 + i * 61, 199, 6, i === 4 ? rarityColor({ r: 4 }) : RARITIES[i].color, 'center'));
   }
-  const lg = ['COMMON', 'UNCOMMON', 'RARE', 'LEGENDARY', 'PRISMATIC'];
-  lg.forEach((n, i) => text(n, 38 + i * 61, 199, 6, i === 4 ? rarityColor({ r: 4 }) : RARITIES[i].color, 'center'));
-  text('COMMON = EVERY FIGHTER\'S OWN LOOK. EARN COINS BY PLAYING', W/2, 212, 6, '#6a6a90', 'center');
+  text('COMMON = EVERY FIGHTER\'S OWN LOOK. EARN COINS BY PLAYING', W/2, 211, 6, '#6a6a90', 'center');
   if (t < toastUntil) text(toastStr, W/2, 224, 7, '#ffd54f', 'center');
-  else text('ENTER: OPEN   ESC: HOME   FIGHTER SCREEN: ↑ ↓ CHANGE SKIN', W/2, 226, 6, '#9a9ac0', 'center');
+  else text('← → PICK A PACK   ENTER: OPEN   ESC: HOME', W/2, 224, 6, '#9a9ac0', 'center');
 }
 
 function drawPlay() {
@@ -2788,7 +2910,7 @@ function drawHomeTitle() {
 
 const BTN = i => ({ x: 20 + i * 160, y: 82, w: 140, h: 104 });
 const HOME_INFO = [
-  { name: 'DODGE', lines: ['MOVE + DOUBLE JUMP', 'DODGE 16 THEMED STAGES'] },
+  { name: 'DODGE', lines: ['MOVE + DOUBLE JUMP', 'DODGE 17 THEMED STAGES'] },
   { name: 'RUN',   lines: ['AUTO-RUN: DOUBLE JUMP + SLIDE', 'STOMP BIRDS, GRAB POWER-UPS'] },
 ];
 function drawHome() {
@@ -2835,7 +2957,7 @@ function drawHome() {
   rect(av.x, av.y, 2, av.h, avBorder); rect(av.x + av.w - 2, av.y, 2, av.h, avBorder);
   text('AVATAR MAKER', av.x + av.w / 2, av.y + 4, 8, avOn ? '#ffd54f' : '#fff', 'center');
   text('COINS ' + loot.coins, 6, 7, 8, '#ffd54f');
-  uiButton(PACKS_BTN, 'PACKS (P)', false, '#ffd54f', 7);
+  uiButton(PACKS_BTN, 'PACKS (P)', false, '#ffd54f', 9);
   uiButton(BK_BTN, 'BACKUP (B)', false, '#ffd54f', 7);
   uiButton(RS_BTN, 'RESTORE (R)', false, '#ffd54f', 7);
   if (t < toastUntil) text(toastStr, W / 2, 3, 7, '#ffd54f', 'center');
