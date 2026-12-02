@@ -692,7 +692,7 @@ const FALLERS = [
   ['fireball', 0, 2], ['meteor', 0, 1.5], ['coconut', 0, 2], ['crate', 0, 1.5], ['jelly', 0, 2],
   ['anchor', 0, 1.5], ['saucer', 0, 2], ['ghost', 0, 2], ['tomb', 0, 1.5], ['bat', 0, 2], ['pumpkin', 0, 2],
 ];
-// Dodge stages change every 30 seconds and reuse the Run zones' scenery, colors and music.
+// Dodge stages reuse the Run zones' scenery, colors and music; a stage ends when its boss is beaten (see STAGE_LEN).
 // Each stage only drops hazards from its own list.
 const DODGE_STAGES = [
   ['rock', 'boulder', 'bolt', 'comet', 'wobble', 'curtain', 'bouncer', 'anvil'],   // Night Plains (the classics)
@@ -1032,7 +1032,7 @@ const FINAL_BOSS = {
   map: ['a.a.aa.a.a', '.aaaaaaaa.', 'kbbbbbbbbk', 'kbeebbeebk', 'kbbbbbbbbk', 'kbmmmmmmbk', 'kkbbbbbbkk', '.kbbbbbbk.', '.kbb..bbk.', '.kk....kk.'],
 };
 const WHITE_PAL = { b: '#fff', k: '#fff', e: '#fff', m: '#fff', a: '#fff' };
-const STAGE_LEN = { dodge: 28, run: 22 };   // seconds of a stage before its boss arrives
+const STAGE_LEN = { dodge: 50, run: 40 };   // seconds of regular play in a stage before its boss arrives
 // What each boss throws, by stage (Dodge sends these falling; Run sends them along the ground)
 const BOSS_SHOTS_DODGE = [['rock', 'comet', 'boulder'], ['cactus', 'tumble', 'rock'], ['icicle', 'snowman'], ['fireball', 'meteor'],
                           ['coconut', 'crate'], ['jelly', 'anchor'], ['saucer', 'comet'], ['ghost', 'bat', 'pumpkin']];
@@ -1542,7 +1542,7 @@ function text(str, x, y, size=8, color='#fff', align='left', shadow=true) {
 }
 function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); }
 
-// Run mode changes scenery every 25 seconds. Dodge mode always uses zone 0.
+// Each stage / zone has its own scenery, colors and music; the next one begins when its boss is beaten.
 const NZONES = 8;   // the normal themed zones; ZONES has one more entry, the final arena
 const ZONES = [
   { name: 'NIGHT PLAINS',  sky: ['#0b0b2e', '#3a1c5e'], ground: ['#2e7d32', '#66bb6a', '#1b5e20'], sil: '#2a1550' },
