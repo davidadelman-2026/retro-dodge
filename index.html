@@ -129,6 +129,7 @@ const CHARS = [
 const BLURB = ['BALANCED','FAST + TINY','SLOW + TOUGH','LONG SHIELD'];
 
 function drawSprite(map, pal, x, y, s) {
+  if (pal._map) map = pal._map;                  // a few skins (the ADMIN group) come with their own shape
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
     const ch = map[r][c];
     if (ch === '.') continue;
@@ -146,6 +147,7 @@ function drawSprite(map, pal, x, y, s) {
 
 // Sliding pose: half height, 25% wider, anchored at the feet. Matches the slide hitbox.
 function drawSpriteSquash(map, pal, x, y, s) {
+  if (pal._map) map = pal._map;
   const sx = s * 1.25, sy = s * 0.5;
   const x0 = x - (8 * sx - 8 * s) / 2, y0 = y + 8 * s - 8 * sy;
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
@@ -561,6 +563,8 @@ const PACKS = [
        ['SWEETS', 4, null, null, null, { hue: 330, sat: 90, lit: 70 }, ['.a.b.c..'], { a: '#ffffff', b: '#ffee58', c: '#4fc3f7' }]]],
 ].forEach(([pack, list]) => list.forEach(([name, r, b, k, w, rb, rows, c]) => SKINS.push({ id: name, name, r, b, k, w, rb, pack, hat: { rows, c } })));
 SKINS.push({ id: 'ADMIN', name: 'ADMIN', r: 5, b: null, k: null, w: null, rb: { hue: 0, sat: 100, lit: 55 }, pack: -1, admin: true, hat: { rows: ['a.b.c.d.'], c: { a: '#ff5252', b: '#ffd54f', c: '#69f0ae', d: '#40c4ff' } } });   // rainbow, wears every ability
+SKINS.push({ id: 'CHAVO', name: 'CHAVO', r: 5, b: '#f4f4f4', k: '#1a1c2c', w: '#f4f4f4', pack: -1, admin: true,   // the editor's own avatar, now an ADMIN skin with its own shape
+  map: ['.a.aa.a.', '.aaaaaa.', '.mmmmmm.', 'maaaaaam', 'mammmmam', 'maaaaaam', '.mmmmmm.', '..m..m..'], pal: { a: '#1a1c2c', m: '#f4f4f4' } });
 const SKIN_BY_ID = Object.create(null);
 SKINS.forEach(sk => { SKIN_BY_ID[sk.id] = sk; });
 const START_COINS = 50, LOOT_KEY = 'retroDodgeLoot';
@@ -573,7 +577,7 @@ try {
     if (typeof raw.equip === 'string' && loot.owned[raw.equip]) loot.equip = raw.equip;
   }
 } catch (e) {}
-if (location.hash.toLowerCase() === '#admin') { loot.owned.ADMIN = 1; loot.equip = 'ADMIN'; }   // the secret way in
+if (location.hash.toLowerCase() === '#admin') { loot.owned.ADMIN = 1; loot.owned.CHAVO = 1; if (!loot.equip) loot.equip = 'ADMIN'; }   // the secret way in
 const saveLoot = () => { try { localStorage.setItem(LOOT_KEY, JSON.stringify(loot)); } catch (e) {} };
 if (loot.owned.ADMIN && location.hash.toLowerCase() === '#admin') saveLoot();
 // The colours a fighter is drawn with: its own, or the equipped skin laid over them (custom avatars never change).
@@ -582,6 +586,7 @@ function skinPal(skin, base) {
   if (skin.rb) { const h = Math.round((t * 90 + skin.rb.hue) % 360); p.b = 'hsl(' + h + ',' + skin.rb.sat + '%,' + skin.rb.lit + '%)'; p.k = 'hsl(' + ((h + 180) % 360) + ',55%,16%)'; p.w = '#fff'; }
   else { p.b = skin.b; p.k = skin.k; if (skin.w) p.w = skin.w; }
   if (skin.hat) p._hat = skin.hat;
+  if (skin.map) { p._map = skin.map; Object.assign(p, skin.pal); }
   return p;
 }
 const palOf = (c, skin = SKIN_BY_ID[loot.equip]) => (c.custom || !skin) ? c.pal : skinPal(skin, c.pal);
