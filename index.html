@@ -606,6 +606,10 @@ function rollSkin(pi) {
 }
 let pk = null;   // the pack being opened: { t, skin, isNew, refund, sounded, pack }
 let packSel = 0;  // which pack is picked on the pack screen
+function setPack(i) {   // switching packs clears the last reveal, so it never shows over a different pack
+  if (i === packSel || (pk && pk.t < 1.6)) return;
+  pk = null; packSel = i; sfx.move();
+}
 function goPacks() { state = 'packs'; pk = null; sfx.pick(); }
 function openPack() {
   if (pk && pk.t < 1.6) return;                      // let the current reveal finish
@@ -910,8 +914,8 @@ addEventListener('keydown', e => {
     else if (k === 'enter' || k === ' ') startGame();
     else if (k === 'escape') { state = 'home'; sfx.pick(); }
   } else if (state === 'packs') {
-    if (k === 'arrowleft' || k === 'a') { packSel = (packSel + PACKS.length - 1) % PACKS.length; sfx.move(); }
-    else if (k === 'arrowright' || k === 'd') { packSel = (packSel + 1) % PACKS.length; sfx.move(); }
+    if (k === 'arrowleft' || k === 'a') setPack((packSel + PACKS.length - 1) % PACKS.length);
+    else if (k === 'arrowright' || k === 'd') setPack((packSel + 1) % PACKS.length);
     else if (k === 'enter' || k === ' ') openPack();
     else if (k === 'escape') { state = 'home'; sfx.pick(); }
   } else if (state === 'over') {
@@ -970,7 +974,7 @@ cv.addEventListener('pointerdown', e => {
   } else if (state === 'packs') {
     if (p.x < 70 && p.y < 20) { state = 'home'; sfx.pick(); return; }
     if (inRect(p, OPEN_BTN)) { openPack(); return; }
-    for (let i = 0; i < PACK_TABS.length; i++) if (inRect(p, PACK_TABS[i])) { if (packSel !== i) sfx.move(); packSel = i; return; }
+    for (let i = 0; i < PACK_TABS.length; i++) if (inRect(p, PACK_TABS[i])) { setPack(i); return; }
     const tiles = packTiles();
     for (let i = 0; i < tiles.length; i++) {                     // tap a skin you own to wear it (tap the first tile for the default look)
       if (!inRect(p, tileRect(i, tiles.length))) continue;
