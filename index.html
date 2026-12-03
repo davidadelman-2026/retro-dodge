@@ -2924,7 +2924,9 @@ function drawSelect() {
     drawSprite(c.map, palOf(c), x + CARD.w/2 - 20, CARD.y + 14 + bob, 5);
     text(c.name, x + CARD.w/2, CARD.y + 58, 9, on ? '#ffd54f' : '#fff', 'center');
     if (c.custom) text('MINE', x + 5, CARD.y + 5, 6, '#ffd54f');
-    text(c.blurb || BLURB[i], x + CARD.w/2, CARD.y + 70, 6, '#9a9ac0', 'center');
+    const ab = !!(c.jumpMul || c.glide || c.magnet || c.revive || c.coinMul);   // fighters with a special ability get a bright badge
+    if (ab) { rect(x + 4, CARD.y + 67, CARD.w - 8, 11, on ? '#2e5a2e' : '#1d3a1d'); text('+ ' + c.blurb, x + CARD.w/2, CARD.y + 70, 6, '#a7f070', 'center'); }
+    else text(c.blurb || BLURB[i], x + CARD.w/2, CARD.y + 70, 6, '#9a9ac0', 'center');
     statBar('SPD', Math.round(c.speed / 40), 5, x + 6, CARD.y + 84, '#4fc3f7');
     statBar('HP',  c.hp, 5, x + 6, CARD.y + 94, '#ff5252');
     statBar('SHD', Math.round(c.iframes * 2), 5, x + 6, CARD.y + 104, '#e1bee7');
