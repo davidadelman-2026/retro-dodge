@@ -333,6 +333,11 @@ const THEMES = [
     lead:  [84,0,88,0,91,0,88,0, 89,0,86,0,84,0,0,0],
     bass:  [48,0,55,0,48,0,55,0, 53,0,60,0,53,0,55,0],
     drums: 'k.h.s.h.k.h.s.hh' },
+  // Theme 22: Junkyard, the twentieth stage. Gritty and clanking: a buzzing sawtooth riff over a stomping beat. 16 steps.
+  { name: 'Junkyard', bpm: 120, wave: 'sawtooth', leadVol: 0.5, vol: 1.0,
+    lead:  [57,0,57,60,0,57,0,55, 53,0,53,57,0,53,0,0],
+    bass:  [33,0,33,0,33,0,36,0, 31,0,31,0,31,0,29,0],
+    drums: 'k.s.k.sskk.s.k.s.' },
 ];
 const music = { on: false, theme: -1, step: 0, next: 0, timer: null, tempoMul: 1 };   // tempoMul: boss themes speed up as the boss is hurt
 let noiseBuf = null;
@@ -434,7 +439,7 @@ function musicStart(theme, delay) {
 // The menus play theme 0 (Night Plains, the first level's music), so it carries straight on into the first stage.
 // Theme 9 is a slower, jazzier alternative that is currently unused: set MENU_THEME to 9 to bring it back.
 const MENU_THEME = 0, BOSS_THEME = 10;
-const STAGE_THEME = [0, 1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21];   // which music theme each stage plays (8 and 10 are the boss themes, 9 the unused menu theme)
+const STAGE_THEME = [0, 1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22];   // which music theme each stage plays (8 and 10 are the boss themes, 9 the unused menu theme)
 function syncMusic() {
   const menu = state === 'home' || state === 'select' || state === 'create' || state === 'packs';
   // In a boss fight the boss theme takes over from the stage theme (the Overlord has its own, theme 8).
@@ -1043,6 +1048,7 @@ const FALLERS = [
   ['dinoegg', 0, 2], ['ptero', 0, 2], ['bonespike', 0, 1.5],
   ['lantern', 0, 2], ['taiko', 0, 2], ['bamboo', 0, 1.5],
   ['toyblock', 0, 2], ['yoyo', 0, 2], ['jackbox', 0, 1.5],
+  ['tire', 0, 2], ['hubcap', 0, 2], ['fridge', 0, 1.5],
   ['pinball', 6, 1.5], ['wasp', 8, 1.5], ['mace', 10, 1.5], ['missile', 14, 1.5], ['pillar', 16, 1.5],
 ];
 // Dodge stages reuse the Run zones' scenery, colors and music; a stage ends when its boss is beaten (see STAGE_LEN).
@@ -1067,6 +1073,7 @@ const DODGE_STAGES = [
   ['dinoegg', 'ptero', 'bonespike', 'boulder', 'bolt', 'curtain', 'anvil'],          // Dino Valley
   ['lantern', 'taiko', 'bamboo', 'comet', 'bolt', 'curtain', 'wobble'],              // Sakura Temple
   ['toyblock', 'yoyo', 'jackbox', 'boulder', 'bolt', 'curtain', 'anvil'],            // Toy Box
+  ['tire', 'hubcap', 'fridge', 'comet', 'bolt', 'curtain', 'wobble'],                // Junkyard
 ];
 function pickWeighted(list) {
   let r = Math.random() * list.reduce((a, f) => a + f[2], 0);
@@ -1221,6 +1228,13 @@ function spawnFaller(diff, forceKind) {
       obs.push({ type:'yoyo', w: 12, h: 12, baseX: bx, x: bx, y: -12, vy: 80 + diff*60, sway: rnd(14, 30), swayRate: rnd(3.5, 5), swayT: rnd(0, 6) }); break; }
     case 'jackbox':   // Toy Box: a jack-in-the-box that bounces
       obs.push({ type:'jackbox', w: 14, h: 16, x: rnd(20, W - 34), y: -16, vy: 100, g: 380, vx: side() * rnd(25, 55), bounces: 3 }); break;
+    case 'tire':      // Junkyard: a bouncing tire
+      obs.push({ type:'tire', w: 14, h: 14, x: rnd(20, W - 34), y: -14, vy: 100, g: 380, vx: side() * rnd(30, 60), bounces: 3 }); break;
+    case 'hubcap': {  // Junkyard: a hubcap skittering down on a diagonal
+      const d = side();
+      obs.push({ type:'hubcap', w: 12, h: 12, x: d > 0 ? rnd(-20, W * 0.5) : rnd(W * 0.5, W + 10), y: -12, vx: d * rnd(50, 90), vy: 130 + diff*80 }); break; }
+    case 'fridge':    // Junkyard: an old fridge falls after a warning
+      obs.push({ type:'fridge', w: 16, h: 24, x: rnd(4, W - 20), y: -24, vy: 200 + diff*90, warn: 0.6 * D().warn }); break;
     case 'mace': { const bx = rnd(80, W - 80);   // a heavy spiked ball swinging wide as it falls
       obs.push({ type:'mace', w: 18, h: 18, baseX: bx, x: bx, y: -18, vy: 60 + diff*35, sway: rnd(50, 80), swayRate: rnd(1.2, 1.8), swayT: rnd(0, 6) }); break; }
     case 'wasp': { const bx = rnd(30, W - 30);   // a wasp darting side to side, fast
@@ -1261,6 +1275,7 @@ const ZONE_HAZARDS = [
   ['dinoegg', 'ptero', 'bonespike', 'spikes', 'beam', 'storm'],             // Dino Valley
   ['lantern', 'taiko', 'bamboo', 'spikes', 'beam', 'storm'],                // Sakura Temple
   ['toyblock', 'yoyo', 'jackbox', 'spikes', 'beam', 'storm'],               // Toy Box
+  ['tire', 'hubcap', 'fridge', 'spikes', 'beam', 'storm'],                  // Junkyard
 ];
 // More obstacles, shared across stages (Dodge's row of falling spikes is Run's pop-up spikes)
 [[0, 'sawblade', 'arrow'], [1, 'bomb', 'spikelet'], [2, 'arrow'], [3, 'sawblade', 'spikelet'], [4, 'bomb', 'arrow'], [5, 'arrow'],
@@ -1271,7 +1286,7 @@ const ZONE_HAZARDS = [
 // Five more shared obstacles
 [[0, 'pinball', 'pillar'], [1, 'wasp', 'missile'], [2, 'mace'], [3, 'missile', 'pinball'], [4, 'wasp', 'pillar'], [5, 'mace'], [6, 'missile', 'wasp'],
  [7, 'pillar', 'pinball'], [8, 'mace', 'missile'], [9, 'wasp', 'pinball'], [10, 'mace', 'pillar'], [11, 'pinball', 'missile'], [12, 'wasp', 'mace'],
- [13, 'pillar', 'missile'], [14, 'wasp', 'pinball'], [15, 'mace', 'pillar'], [16, 'missile', 'pinball'], [17, 'wasp', 'mace', 'pillar'], [18, 'missile', 'pinball', 'mace']].forEach(([z, ...kinds]) => {
+ [13, 'pillar', 'missile'], [14, 'wasp', 'pinball'], [15, 'mace', 'pillar'], [16, 'missile', 'pinball'], [17, 'wasp', 'mace', 'pillar'], [18, 'missile', 'pinball', 'mace'], [19, 'wasp', 'pillar', 'pinball']].forEach(([z, ...kinds]) => {
   DODGE_STAGES[z].push(...kinds);
   ZONE_HAZARDS[z].push(...kinds);
 });
@@ -1343,6 +1358,10 @@ function makeHazard(kind) {
       const bottom = GROUND - P.size - 4 - rnd(0, Math.pow(jumpV(), 2) / 1400 * 0.4);
       return { type:'wasp', w: 12, h: 10, y: bottom - 10, y0: bottom - 10, bob: 10, bobRate: 8, bobT: rnd(0, 6), fast: 60 };
     }
+    // ----- Junkyard -----
+    case 'tire':       return { type:'tire', w: 14, h: 14, fast: 55 };                                          // rolls in fast
+    case 'hubcap':     return { type:'hubcap', w: 12, h: 12, fast: 70, hop: 12, hopRate: 6, hopT: rnd(0, 3) };   // skitters in
+    case 'fridge':     return { type:'fridge', w: 16, h: 24 };
     // ----- Toy Box -----
     case 'toyblock':   return { type:'toyblock', w: 14, h: 14 };
     case 'jackbox':    return { type:'jackbox', w: 14, h: 0, maxH: 22, pop: 1.7, age: rnd(0, 1.7) };             // springs up out of its box and sinks back
@@ -1606,6 +1625,7 @@ const BOSSES = [   // acc = the top row (horns, ears, crown...); row6 = optional
   { name: 'TYRANT REX',    acc: 'a.a.a.a.a.', pal: { b: '#689f38', k: '#1b3a0a', e: '#ffeb3b', m: '#ffffff', a: '#f57f17' } },
   { name: 'SHOGUN',        acc: 'a..aaaa..a', pal: { b: '#ad1457', k: '#2a0a1a', e: '#ffee58', m: '#ffffff', a: '#ffd54f' } },
   { name: 'TOY KING',      acc: 'a.aaaaaa.a', pal: { b: '#42a5f5', k: '#0d2a5a', e: '#ffffff', m: '#ffeb3b', a: '#f44336' } },
+  { name: 'SCRAP GOLEM',   acc: '.aa.aa.aa.', pal: { b: '#78909c', k: '#263238', e: '#ff5722', m: '#ffeb3b', a: '#8d6e63' } },
 ];
 BOSSES.forEach(d => { d.map = BOSS_BASE.slice(); d.map[0] = d.acc; if (d.row6) d.map[6] = d.row6; });
 // The final boss: purple, crowned, glaring red eyes and a wide grin. It is drawn at 40px instead of 30px.
@@ -1618,9 +1638,9 @@ const WHITE_PAL = { b: '#fff', k: '#fff', e: '#fff', m: '#fff', a: '#fff' };
 const STAGE_LEN = { dodge: 50, run: 40 };   // seconds of regular play in a stage before its boss arrives
 // What each boss throws, by stage (Dodge sends these falling; Run sends them along the ground)
 const BOSS_SHOTS_DODGE = [['rock', 'comet', 'boulder'], ['cactus', 'tumble', 'rock'], ['icicle', 'snowman'], ['fireball', 'meteor'],
-                          ['coconut', 'crate'], ['jelly', 'anchor'], ['saucer', 'comet'], ['ghost', 'bat', 'pumpkin'], ['drone', 'hovercar', 'barrier'], ['gumdrop', 'candycane', 'donut'], ['crystal', 'geode', 'minecart'], ['thundercloud', 'twister', 'spikeballoon'], ['gear', 'piston', 'cuckoo'], ['shroom', 'sporepuff', 'thornvine'], ['cannonball', 'barrel', 'parrot'], ['asteroid', 'martian', 'satellite'], ['dinoegg', 'ptero', 'bonespike'], ['lantern', 'taiko', 'bamboo'], ['toyblock', 'yoyo', 'jackbox']];
+                          ['coconut', 'crate'], ['jelly', 'anchor'], ['saucer', 'comet'], ['ghost', 'bat', 'pumpkin'], ['drone', 'hovercar', 'barrier'], ['gumdrop', 'candycane', 'donut'], ['crystal', 'geode', 'minecart'], ['thundercloud', 'twister', 'spikeballoon'], ['gear', 'piston', 'cuckoo'], ['shroom', 'sporepuff', 'thornvine'], ['cannonball', 'barrel', 'parrot'], ['asteroid', 'martian', 'satellite'], ['dinoegg', 'ptero', 'bonespike'], ['lantern', 'taiko', 'bamboo'], ['toyblock', 'yoyo', 'jackbox'], ['tire', 'hubcap', 'fridge']];
 const BOSS_SHOTS_RUN = [['cactus', 'crate', 'spikes', 'log'], ['tumbleweed', 'cactus', 'log'], ['icicle', 'snowman', 'iceblock'], ['fireball', 'flames', 'crate'],
-                        ['snake', 'log', 'crate'], ['jelly', 'crab', 'coral'], ['saucer', 'crate', 'spikes'], ['tomb', 'ghost', 'spikes'], ['hovercar', 'barrier', 'spikes'], ['gumdrop', 'candycane', 'donut'], ['crystal', 'geode', 'minecart'], ['twister', 'spikeballoon', 'thundercloud'], ['gear', 'piston', 'cuckoo'], ['shroom', 'sporepuff', 'thornvine'], ['cannonball', 'barrel', 'parrot'], ['asteroid', 'martian', 'satellite'], ['dinoegg', 'ptero', 'bonespike'], ['lantern', 'taiko', 'bamboo'], ['toyblock', 'yoyo', 'jackbox']];
+                        ['snake', 'log', 'crate'], ['jelly', 'crab', 'coral'], ['saucer', 'crate', 'spikes'], ['tomb', 'ghost', 'spikes'], ['hovercar', 'barrier', 'spikes'], ['gumdrop', 'candycane', 'donut'], ['crystal', 'geode', 'minecart'], ['twister', 'spikeballoon', 'thundercloud'], ['gear', 'piston', 'cuckoo'], ['shroom', 'sporepuff', 'thornvine'], ['cannonball', 'barrel', 'parrot'], ['asteroid', 'martian', 'satellite'], ['dinoegg', 'ptero', 'bonespike'], ['lantern', 'taiko', 'bamboo'], ['toyblock', 'yoyo', 'jackbox'], ['tire', 'hubcap', 'fridge']];
 // The Overlord throws everything the guardians did
 const ALL_SHOTS_DODGE = [...new Set(BOSS_SHOTS_DODGE.flat())], ALL_SHOTS_RUN = [...new Set(BOSS_SHOTS_RUN.flat())];
 
@@ -1723,7 +1743,7 @@ function bossDefeated() {
   boss = null;
   if (wasFinal) { obs = []; finaleDone = true; arena = false; startCutscene('post'); return; }   // the ending
   obs.push(mode === 'run' ? { type:'heart', x: W + 10, y: GROUND - 30, w: 12, h: 12 } : { type:'heart', x: W / 2 - 6, y: -12, w: 12, h: 12, vy: 70 });   // a heart for winning
-  if (!finaleDone && zone % BOSSES.length === BOSSES.length - 1) { startCutscene('pre'); return; }   // all nineteen guardians are down: the story moves on
+  if (!finaleDone && zone % BOSSES.length === BOSSES.length - 1) { startCutscene('pre'); return; }   // all twenty guardians are down: the story moves on
   phase = 'stage'; stageT = 0; spawnT = 2.0;
   zone++; zoneBanner = 2.4; score += 100;           // on to the next themed stage
 }
@@ -1857,7 +1877,7 @@ function drawBoss() {
 // ENTER / SPACE / a tap advances the text (the first press finishes the line); ESC or SKIP jumps to the end of the scene.
 const CUT_LINES = {
   pre: [
-    { who: '', text: 'THE NINETEEN GUARDIANS HAVE FALLEN...' },
+    { who: '', text: 'THE TWENTY GUARDIANS HAVE FALLEN...' },
     { who: '', text: 'BUT THEY RALLY TO THEIR LEADER.' },
     { who: 'OVERLORD', text: 'WELL DONE, TINY HERO.' },
     { who: 'OVERLORD', text: 'BUT IT WAS I WHO SENT THEM.' },
@@ -2197,7 +2217,7 @@ function text(str, x, y, size=8, color='#fff', align='left', shadow=true) {
 function rect(x, y, w, h, c) { ctx.fillStyle = c; ctx.fillRect(Math.round(x), Math.round(y), w, h); }
 
 // Each stage / zone has its own scenery, colors and music; the next one begins when its boss is beaten.
-const NZONES = 19;   // the normal themed zones; ZONES has one more entry, the final arena
+const NZONES = 20;   // the normal themed zones; ZONES has one more entry, the final arena
 const ZONES = [
   { name: 'NIGHT PLAINS',  sky: ['#0b0b2e', '#3a1c5e'], ground: ['#2e7d32', '#66bb6a', '#1b5e20'], sil: '#2a1550' },
   { name: 'DESERT SUNSET', sky: ['#3a1050', '#ff8a50'], ground: ['#a1662f', '#d9a066', '#6d4421'], sil: '#6b2a45' },
@@ -2218,7 +2238,8 @@ const ZONES = [
   { name: 'DINO VALLEY', sky: ['#2a1005', '#e07a30'], ground: ['#5d4a2a', '#8d7040', '#3a2c14'], sil: '#4a2410' },
   { name: 'SAKURA TEMPLE', sky: ['#3a1030', '#f48fb1'], ground: ['#6d4c41', '#8d6e63', '#4e342e'], sil: '#4a1a3a' },
   { name: 'TOY BOX', sky: ['#1a2a6a', '#ffb74d'], ground: ['#8e24aa', '#ba68c8', '#4a148c'], sil: '#283593' },
-  { name: 'FINAL BATTLE',  sky: ['#0a0010', '#4a0a2a'], ground: ['#2a1030', '#5a2060', '#150818'], sil: '#1a0a20' },   // the Overlord's arena (index 19)
+  { name: 'JUNKYARD', sky: ['#2a2a2a', '#a1887f'], ground: ['#5d4037', '#795548', '#3e2723'], sil: '#3a2f2a' },
+  { name: 'FINAL BATTLE',  sky: ['#0a0010', '#4a0a2a'], ground: ['#2a1030', '#5a2060', '#150818'], sil: '#1a0a20' },   // the Overlord's arena (index 20)
 ];
 
 // Background scenery for each zone, drawn as silhouettes that scroll slower than the ground (parallax).
@@ -2276,7 +2297,10 @@ function drawScenery(zi, off) {
       case 18: { const bw = 14 + Math.floor(hs * 3) * 4, rows = 2 + Math.floor(hs * 3);                              // stacks of giant toy blocks
                 for (let r = 0; r < rows; r++) rect(cx - bw / 2 + (r % 2) * 3, GROUND - (r + 1) * bw, bw, bw - 1, c);
                 rect(cx - 2, GROUND - rows * bw - 8, 4, 8, c); break; }
-      case 19: { const h = 50 + hs * 30; pyramid(cx, GROUND, 26, h, c); if (Math.floor(t * 3 + n) % 2) rect(cx - 1, GROUND - h - 2, 2, 2, '#ff1744'); break; }   // dark spires with red lights
+      case 19: { const w = 30 + Math.floor(hs * 3) * 8, h = 14 + hs * 26;                                          // heaps of scrap with a crane arm
+                rect(cx - w / 2, GROUND - h, w, h, c); rect(cx - w / 4, GROUND - h - 6, w / 2, 6, c);
+                if (hs > 0.55) { rect(cx + w / 2 - 4, GROUND - h - 30, 3, 30, c); rect(cx - 10, GROUND - h - 32, w / 2 + 10, 3, c); } break; }
+      case 20: { const h = 50 + hs * 30; pyramid(cx, GROUND, 26, h, c); if (Math.floor(t * 3 + n) % 2) rect(cx - 1, GROUND - h - 2, 2, 2, '#ff1744'); break; }   // dark spires with red lights
       case 7: rect(cx - 2, GROUND - 34, 4, 34, c); rect(cx - 12, GROUND - 28, 12, 3, c); rect(cx + 2, GROUND - 22, 10, 3, c);
               rect(cx - 12, GROUND - 32, 3, 6, c); rect(cx + 8, GROUND - 26, 3, 6, c); rect(x + 44, GROUND - 12, 10, 12, c); break;   // dead trees and graves
     }
@@ -2409,6 +2433,21 @@ function drawObstacle(o) {
   if (o.type === 'pillar') {
     rect(x, y, 10, o.h, '#b0a89a'); rect(x, y, 10, 3, '#d7ccc8'); rect(x, y + o.h - 3, 10, 3, '#d7ccc8');
     rect(x + 3, y + 4, 1, o.h - 8, '#8d867a'); rect(x + 6, y + 4, 1, o.h - 8, '#8d867a');
+    return;
+  }
+  // ----- Junkyard -----
+  if (o.type === 'tire') {
+    rect(x + 4, y, 6, 14, '#212121'); rect(x, y + 4, 14, 6, '#212121'); rect(x + 2, y + 2, 10, 10, '#212121');
+    rect(x + 5, y + 5, 4, 4, '#9e9e9e'); rect(x + 6, y + 6, 2, 2, '#616161'); rect(x + 6, y, 2, 1, '#424242'); rect(x + 6, y + 13, 2, 1, '#424242');
+    return;
+  }
+  if (o.type === 'hubcap') {
+    rect(x + 3, y, 6, 12, '#cfd8dc'); rect(x, y + 3, 12, 6, '#cfd8dc'); rect(x + 3, y + 3, 6, 6, '#90a4ae'); rect(x + 5, y + 5, 2, 2, '#eceff1'); rect(x + 2, y + 2, 2, 1, '#fff');
+    return;
+  }
+  if (o.type === 'fridge') {
+    rect(x, y, 16, 24, '#eceff1'); rect(x, y, 16, 1, '#b0bec5'); rect(x, y + 8, 16, 1, '#90a4ae');
+    rect(x + 12, y + 3, 2, 4, '#78909c'); rect(x + 12, y + 11, 2, 6, '#78909c'); rect(x + 2, y + 16, 5, 4, '#bf6a3a'); rect(x + 9, y + 20, 4, 2, '#bf6a3a');
     return;
   }
   // ----- Toy Box -----
@@ -3090,7 +3129,7 @@ function drawHomeTitle() {
 
 const BTN = i => ({ x: 20 + i * 160, y: 82, w: 140, h: 104 });
 const HOME_INFO = [
-  { name: 'DODGE', lines: ['MOVE + DOUBLE JUMP', 'DODGE 19 THEMED STAGES'] },
+  { name: 'DODGE', lines: ['MOVE + DOUBLE JUMP', 'DODGE 20 THEMED STAGES'] },
   { name: 'RUN',   lines: ['AUTO-RUN: DOUBLE JUMP + SLIDE', 'STOMP BIRDS, GRAB POWER-UPS'] },
 ];
 function drawHome() {
